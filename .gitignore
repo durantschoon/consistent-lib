@@ -15,3 +15,7 @@ pom.xml.asc
 .lsp/
 .portal/
 .clj-kondo/.cache/
+
+# Local tool checkouts. Scoped to that one subdirectory
+# so tracked tool settings next to it stay tracked.
+.claude/worktrees/
