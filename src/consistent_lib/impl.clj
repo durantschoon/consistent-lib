@@ -34,16 +34,27 @@
   (str "consistent-lib: coll-first wrapper for clojure.core/" (name core-sym)
        " — same behavior, collection first (see :arglists above)."))
 
+(defn- transducer-note
+  "The sentence appended to the docstring of a wrapper whose core counterpart
+  has a transducer arity. Transducer arities are out of scope for 0.1.0;
+  the note points users at clojure.core."
+  [core-sym]
+  (str "Transducer arity not provided; use clojure.core/" (name core-sym)
+       " directly."))
+
 (defn- derived-docstring
   "Builds a wrapper docstring from the wrapped core var's own docstring.
 
   The core text is reproduced verbatim so the wrapper never documents behavior
-  the core fn does not have; the coll-first note is the only addition."
-  [core-sym]
-  (let [core-doc (:doc (meta (core-var core-sym)))]
+  the core fn does not have; the coll-first note (plus, when
+  `omits-transducer?`, the transducer note) is the only addition."
+  [core-sym omits-transducer?]
+  (let [core-doc (:doc (meta (core-var core-sym)))
+        notes (cond-> (coll-first-note core-sym)
+                omits-transducer? (str " " (transducer-note core-sym)))]
     (if core-doc
-      (str core-doc "\n\n  " (coll-first-note core-sym))
-      (coll-first-note core-sym))))
+      (str core-doc "\n\n  " notes)
+      notes)))
 
 (defn- rest-arg?
   "True if `sym` is the variadic marker in a parameter vector."
@@ -54,6 +65,62 @@
   "True if `params` declares a rest argument."
   [params]
   (boolean (some rest-arg? params)))
+
+(defn- fixed-param-count
+  "The number of parameters in `params` before any rest argument."
+  [params]
+  (count (take-while (complement rest-arg?) params)))
+
+(defn- arity-covered?
+  "True if some wrapper parameter vector in `wrapper-params` accepts every call
+  that the core parameter vector `core-params` accepts.
+
+  A fixed core arity is covered by a wrapper arity with the same number of
+  parameters, or by a variadic wrapper arity needing no more fixed parameters.
+  A variadic core arity can only be covered by a variadic wrapper arity."
+  [wrapper-params core-params]
+  (let [core-n (fixed-param-count core-params)
+        core-variadic? (variadic-params? core-params)]
+    (boolean
+     (some (fn [params]
+             (if (variadic-params? params)
+               (<= (fixed-param-count params) core-n)
+               (and (not core-variadic?)
+                    (= (count params) core-n))))
+           wrapper-params))))
+
+(defn- transducer-arity?
+  "True if `core-params` has the shape of a transducer arity: exactly one fixed
+  parameter (the fn or count) and no collection."
+  [core-params]
+  (and (not (variadic-params? core-params))
+       (= 1 (count core-params))))
+
+(defn- validate-arity-coverage!
+  "Asserts that the wrapper covers every arity of its core counterpart except,
+  when `omits-transducer?` is declared, a single transducer arity.
+
+  This keeps the arity audit true by construction: a wrapper cannot silently
+  drop a documented clojure.core arity, and the transducer note cannot be
+  claimed for a fn that has no transducer arity (or withheld from one that
+  does)."
+  [wrapper-name core-sym wrapper-params omits-transducer?]
+  (let [core-arglists (:arglists (meta (core-var core-sym)))
+        uncovered (remove #(arity-covered? wrapper-params %) core-arglists)
+        expected (if omits-transducer?
+                   (and (= 1 (count uncovered))
+                        (transducer-arity? (first uncovered)))
+                   (empty? uncovered))]
+    (when-not expected
+      (throw (ex-info (str "defwrapper " wrapper-name
+                           ": wrapper arities must cover every clojure.core/"
+                           (name core-sym) " arity"
+                           (when omits-transducer?
+                             " except exactly one transducer arity"))
+                      {:wrapper wrapper-name
+                       :core-arglists core-arglists
+                       :uncovered (vec uncovered)
+                       :omits-transducer? omits-transducer?})))))
 
 (defn- validate-permutation!
   "Asserts that `core-args` is a permutation of `params` and nothing else.
@@ -95,30 +162,40 @@
   `core-sym` defaults to `wrapper-name`, since a wrapper is named after the var
   it wraps; pass it explicitly only when the two differ.
 
+  The specs must cover every arity of the core fn. The one permitted gap is a
+  transducer arity, which must be declared by tagging the name with
+  `^:omit-transducer-arity`; the docstring then says so and points at
+  clojure.core. Both rules are checked at macroexpansion time.
+
   The generated var carries a docstring derived from the wrapped var's own
   docstring plus a coll-first note, and literal :arglists describing the
-  wrapper's own argument order.
+  wrapper's own argument order. The `:omit-transducer-arity` tag is consumed
+  by the macro and does not appear on the var.
 
       (defwrapper partition
-        [[coll n] [n coll]])
+        [[coll n]          [n coll]]
+        [[coll n step]     [n step coll]]
+        [[coll n step pad] [n step pad coll]])
 
-      (defwrapper reduce
-        [[coll f]      [f coll]]
-        [[coll f init] [f init coll]])"
+      (defwrapper ^:omit-transducer-arity take
+        [[coll n] [n coll]])"
   {:arglists '([wrapper-name arity-spec+]
                [wrapper-name core-sym arity-spec+])}
   [wrapper-name & more]
   (let [[core-sym arity-specs] (if (symbol? (first more))
                                  [(first more) (rest more)]
                                  [wrapper-name more])
+        omits-transducer? (boolean (:omit-transducer-arity (meta wrapper-name)))
         _ (doseq [[params core-args] arity-specs]
             (validate-permutation! wrapper-name params core-args))
+        _ (validate-arity-coverage! wrapper-name core-sym
+                                    (map first arity-specs) omits-transducer?)
         arglists (apply list (map (comp vec first) arity-specs))
         bodies (map (fn [[params core-args]]
                       (list (vec params)
                             (delegation-form core-sym params core-args)))
                     arity-specs)]
     `(defn ~(with-meta wrapper-name
-              {:doc (derived-docstring core-sym)
+              {:doc (derived-docstring core-sym omits-transducer?)
                :arglists (list 'quote arglists)})
        ~@bodies)))

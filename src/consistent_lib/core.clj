@@ -5,6 +5,11 @@
 ;; two facts: the clojure.core fn being wrapped, and the permutation that moves
 ;; the collection to the front. Docstrings and :arglists are derived from the
 ;; wrapped var, so they cannot drift away from what clojure.core actually does.
+;;
+;; Every non-transducer arity of the core fn is wrapped (defwrapper enforces
+;; this at compile time). Transducer arities are out of scope for 0.1.0; a
+;; wrapper whose core fn has one is tagged ^:omit-transducer-arity, which adds
+;; a docstring sentence pointing users at clojure.core.
 
 (ns consistent-lib.core
   (:refer-clojure :exclude [partition partition-all partition-by take drop
@@ -14,27 +19,30 @@
   (:require [consistent-lib.impl :refer [defwrapper]]))
 
 (defwrapper partition
-  [[coll n] [n coll]])
+  [[coll n]          [n coll]]
+  [[coll n step]     [n step coll]]
+  [[coll n step pad] [n step pad coll]])
 
-(defwrapper partition-all
-  [[coll n] [n coll]])
+(defwrapper ^:omit-transducer-arity partition-all
+  [[coll n]      [n coll]]
+  [[coll n step] [n step coll]])
 
-(defwrapper partition-by
+(defwrapper ^:omit-transducer-arity partition-by
   [[coll f] [f coll]])
 
-(defwrapper take
+(defwrapper ^:omit-transducer-arity take
   [[coll n] [n coll]])
 
-(defwrapper drop
+(defwrapper ^:omit-transducer-arity drop
   [[coll n] [n coll]])
 
-(defwrapper take-nth
+(defwrapper ^:omit-transducer-arity take-nth
   [[coll n] [n coll]])
 
-(defwrapper take-while
+(defwrapper ^:omit-transducer-arity take-while
   [[coll pred] [pred coll]])
 
-(defwrapper drop-while
+(defwrapper ^:omit-transducer-arity drop-while
   [[coll pred] [pred coll]])
 
 (defwrapper split-at
@@ -49,7 +57,7 @@
 (defwrapper interleave
   [[& colls] [colls]])
 
-(defwrapper interpose
+(defwrapper ^:omit-transducer-arity interpose
   [[coll separator] [separator coll]])
 
 (defwrapper concat
@@ -58,10 +66,11 @@
 (defwrapper some
   [[coll pred] [pred coll]])
 
-(defwrapper remove
+(defwrapper ^:omit-transducer-arity remove
   [[coll pred] [pred coll]])
 
 (defwrapper subvec
+  [[coll start]     [coll start]]
   [[coll start end] [coll start end]])
 
 (defwrapper reduce
