@@ -35,11 +35,25 @@
   "Generated cases per property. Each property must run at least 100 cases."
   200)
 
+#?(:cljs
+   (defn- nan->keyword
+     "Replaces NaN with a keyword. On ClojureScript a fn called with too few
+     args does not throw: `(reduce - [])` calls `(-)`, which returns NaN. NaN
+     is not `=` to itself, so without this two identical NaN outcomes would
+     compare unequal. (On the JVM the same call throws ArityException.)"
+     [x]
+     (if (and (number? x) (js/isNaN x)) ::nan x)))
+
 (defn- realize
   "Fully realizes `value`, including lazy seqs nested inside it, so that any
   exception a lazy result would throw is thrown here, inside `outcome`."
   [value]
-  (walk/postwalk identity value))
+  (walk/postwalk #?(:clj identity :cljs nan->keyword) value))
+
+(def ^:private class-of
+  "The class of a value (JVM) or its constructor (ClojureScript, which has no
+  `class`)."
+  #?(:clj class :cljs type))
 
 (defn- outcome
   "Calls `thunk` and describes what happened as data: `[:value class realized]`
@@ -47,9 +61,9 @@
   [thunk]
   (try
     (let [value (thunk)]
-      [:value (class value) (realize value)])
-    (catch Exception e
-      [:threw (class e) (ex-message e)])))
+      [:value (class-of value) (realize value)])
+    (catch #?(:clj Exception :cljs :default) e
+      [:threw (class-of e) (ex-message e)])))
 
 (defn- equivalent?
   "True if the wrapper call and the clojure.core call (each given as a thunk)
@@ -131,7 +145,8 @@
 
 (def ^:private gen-reduce-fn
   "Pure two-argument reducing fns; `-`, `max` and `min` throw on an empty
-  coll with no init, which the outcome comparison covers too."
+  coll with no init (on the JVM; see `nan->keyword` for ClojureScript), which
+  the outcome comparison covers too."
   (gen/elements [+ - * max min vector]))
 
 (def ^:private gen-count

@@ -14,4 +14,15 @@
                        :git/sha "dfb30dd6605cb6c0efc275e1df1736f6e90d4d73"}
                       ;; generative equivalence tests; test-scoped
                       org.clojure/test.check {:mvn/version "1.1.1"}}
-         :exec-fn cognitect.test-runner.api/test}}}
+         :exec-fn cognitect.test-runner.api/test}
+
+  ;; clojure -M:cljs-test  — compiles the .cljc tests under test/ with
+  ;; ClojureScript and runs them on node. Build output goes under
+  ;; target/, which is already gitignored.
+  :cljs-test {:extra-paths ["test"]
+              :extra-deps {olical/cljs-test-runner {:mvn/version "3.8.1"}
+                           org.clojure/clojurescript {:mvn/version "1.12.42"}
+                           org.clojure/test.check {:mvn/version "1.1.1"}}
+              :main-opts ["-m" "cljs-test-runner.main"
+                          "--dir" "test"
+                          "--out" "target/cljs-test-runner-out"]}}}

@@ -177,10 +177,12 @@
 (defn- delegation-form
   "Builds the body that hands `core-args` to the wrapped core fn.
 
-  A variadic wrapper delegates through `apply`, since its rest parameter is
-  already a seq of the remaining arguments."
-  [core-sym params core-args]
-  (let [target (symbol "clojure.core" (name core-sym))]
+  The target is `cljs.core/<name>` when `cljs?` (the macro is expanding for
+  ClojureScript) and `clojure.core/<name>` otherwise. A variadic wrapper
+  delegates through `apply`, since its rest parameter is already a seq of the
+  remaining arguments."
+  [cljs? core-sym params core-args]
+  (let [target (symbol (if cljs? "cljs.core" "clojure.core") (name core-sym))]
     (if (variadic-params? params)
       (list* `apply target core-args)
       (list* target core-args))))
@@ -206,6 +208,11 @@
   wrapper's own argument order. The `:omit-transducer-arity` tag is consumed
   by the macro and does not appear on the var.
 
+  Expanding for ClojureScript, the wrapper delegates to cljs.core instead of
+  clojure.core. The docstring and the arity check still come from the
+  clojure.core var, which this macro can read on the JVM; the cljs audit
+  found every wrapped fn's arities identical in cljs.core.
+
       (defwrapper partition
         [[coll n]          [n coll]]
         [[coll n step]     [n step coll]]
@@ -219,6 +226,8 @@
   (let [[core-sym arity-specs] (if (symbol? (first more))
                                  [(first more) (rest more)]
                                  [wrapper-name more])
+        ;; The ClojureScript compiler sets :ns in &env; Clojure does not.
+        cljs? (boolean (:ns &env))
         omits-transducer? (boolean (:omit-transducer-arity (meta wrapper-name)))
         _ (doseq [[params core-args] arity-specs]
             (validate-permutation! wrapper-name params core-args))
@@ -227,7 +236,7 @@
         arglists (apply list (map (comp vec first) arity-specs))
         bodies (map (fn [[params core-args]]
                       (list (vec params)
-                            (delegation-form core-sym params core-args)))
+                            (delegation-form cljs? core-sym params core-args)))
                     arity-specs)]
     `(defn ~(with-meta wrapper-name
               {:doc (derived-docstring core-sym omits-transducer?)

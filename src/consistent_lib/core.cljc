@@ -39,7 +39,10 @@
                             map filter mapcat keep map-indexed keep-indexed
                             every? not-every? not-any? sort-by take-last
                             drop-last replace reduce-kv])
-  (:require [consistent-lib.impl :refer [defwrapper]]))
+  ;; defwrapper is a JVM-side macro (impl.clj); ClojureScript must load it
+  ;; with :require-macros.
+  #?(:clj  (:require [consistent-lib.impl :refer [defwrapper]])
+     :cljs (:require-macros [consistent-lib.impl :refer [defwrapper]])))
 
 (defwrapper partition
   [[coll n]          [n coll]]

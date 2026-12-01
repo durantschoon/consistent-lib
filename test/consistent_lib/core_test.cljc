@@ -129,6 +129,11 @@
     (is (not-any? #(:omit-transducer-arity (meta %))
                   (vals (ns-publics 'consistent-lib.core))))))
 
+;; The defwrapper expansion checks below are JVM-only: defwrapper is a JVM-side
+;; macro, and ClojureScript's macroexpand-1 runs at compile time on a literal
+;; form, so a deliberately failing expansion would break the cljs build.
+
+#?(:clj
 (defn- expansion-error-message
   "Macroexpands `form` once and returns the message of the innermost cause of
   the exception it throws, or nil if it expands cleanly."
@@ -137,8 +142,9 @@
     (when-not (macroexpand-1 form)
       "expanded to nil")
     (catch Exception e
-      (ex-message (last (take-while some? (iterate ex-cause e)))))))
+      (ex-message (last (take-while some? (iterate ex-cause e))))))))
 
+#?(:clj
 (deftest defwrapper-arity-coverage-check-test
   (testing "control: a correctly declared wrapper expands cleanly"
     (is (nil? (expansion-error-message
@@ -161,7 +167,7 @@
          (str (expansion-error-message
                '(consistent-lib.impl/defwrapper take
                   [[coll n] [n coll]])))
-         "must cover every clojure.core/take arity"))))
+         "must cover every clojure.core/take arity")))))
 
 ;; ---------------------------------------------------------------------------
 ;; Variadic extension rule: a variadic core arity with n fixed params is
@@ -169,6 +175,7 @@
 ;; has a fixed n-param arity that is covered or is the declared transducer
 ;; arity. Nothing broader.
 
+#?(:clj
 (deftest defwrapper-variadic-extension-coverage-test
   (testing "accepts the mapcat shape: core ([f] [f & colls]), wrapper [coll f & colls]"
     (is (nil? (expansion-error-message
@@ -204,7 +211,7 @@
          (str (expansion-error-message
                '(consistent-lib.impl/defwrapper ^:omit-transducer-arity map
                   [[coll f c2 & colls] [f coll c2 colls]])))
-         "except exactly one transducer arity"))))
+         "except exactly one transducer arity")))))
 
 ;; ---------------------------------------------------------------------------
 ;; Coll-first wrappers for fn-first core fns. Each assertion compares
@@ -319,6 +326,23 @@
            (c/replace [0 2 5] [:zero :one :two]))))
   (testing "empty collection"
     (is (= (clojure.core/replace {:a 1} []) (c/replace [] {:a 1})))))
+
+;; ---------------------------------------------------------------------------
+;; The one cljs-vs-JVM divergence found while porting. ClojureScript
+;; does not check arity on fn calls, so (reduce f []) with an f that has no
+;; 0-arity does not throw: `-` returns NaN, `max` returns nil. In each case the
+;; wrapper does exactly what its own platform's core does.
+
+(deftest reduce-empty-coll-no-init-platform-divergence-test
+  (testing "(c/reduce [] f) matches (reduce f []) for an f with no 0-arity"
+    #?(:clj  (do (is (thrown? clojure.lang.ArityException (c/reduce [] -)))
+                 (is (thrown? clojure.lang.ArityException (reduce - [])))
+                 (is (thrown? clojure.lang.ArityException (c/reduce [] max)))
+                 (is (thrown? clojure.lang.ArityException (reduce max []))))
+       :cljs (do (is (js/isNaN (c/reduce [] -)))
+                 (is (js/isNaN (reduce - [])))
+                 (is (nil? (c/reduce [] max)))
+                 (is (nil? (reduce max [])))))))
 
 (deftest reduce-kv-test
   (testing "basic"
