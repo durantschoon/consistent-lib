@@ -1,0 +1,63 @@
+# CI for consistent-lib: runs the same checks used locally.
+# Blocking: JVM tests, clj-kondo lint, ClojureScript tests on node.
+# Advisory: cljfmt (formatting is advisory, never blocking).
+#
+# Toolchain is pinned to the versions the gates ran green against locally:
+# Clojure CLI 1.12.6.1673, clj-kondo 2026.10.26.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Java (Temurin LTS)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Node (pinned major, for the cljs test runner)
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+
+      - name: Set up Clojure CLI, clj-kondo and cljfmt
+        uses: DeLaGuardo/setup-clojure@13.7.0
+        with:
+          cli: 1.12.6.1673
+          clj-kondo: 2026.10.26
+          cljfmt: 0.16.6
+
+      - name: Cache Clojure dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+            ~/.deps.clj
+          key: clojure-deps-${{ runner.os }}-${{ hashFiles('deps.edn') }}
+          restore-keys: |
+            clojure-deps-${{ runner.os }}-
+
+      - name: JVM tests
+        run: clojure -X:test
+
+      - name: Lint (clj-kondo)
+        run: clj-kondo --lint src test
+
+      - name: ClojureScript tests (node)
+        run: clojure -M:cljs-test
+
+      - name: Format check (cljfmt, advisory)
+        continue-on-error: true
+        run: cljfmt check
