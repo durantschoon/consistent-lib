@@ -96,6 +96,34 @@
   (and (not (variadic-params? core-params))
        (= 1 (count core-params))))
 
+(defn- variadic-arity-covered-by-extension?
+  "True if the variadic core parameter vector `core-params` (n fixed params) is
+  covered by a variadic wrapper arity with exactly n+1 fixed params.
+
+  This is the one narrow refinement of `arity-covered?` (added
+  for `mapcat`: core `([f] [f & colls])`, wrapper `[coll f & colls]`).
+  It is sound only because a call to the core variadic arity with zero rest
+  args is a call with exactly n args, so the refinement additionally requires
+  that core has a fixed n-param arity which is itself covered by the wrapper,
+  or is the declared (omitted) transducer arity. Every call the core variadic
+  arity accepts is then either that fixed arity or has at least n+1 args, which
+  the wrapper's variadic arity accepts. Fixed core arities are never affected."
+  [wrapper-params core-arglists omits-transducer? core-params]
+  (let [core-n (fixed-param-count core-params)
+        fixed-sibling-accounted-for?
+        (fn [sibling-params]
+          (and (not (variadic-params? sibling-params))
+               (= core-n (count sibling-params))
+               (or (arity-covered? wrapper-params sibling-params)
+                   (and omits-transducer?
+                        (transducer-arity? sibling-params)))))]
+    (boolean
+     (and (variadic-params? core-params)
+          (some #(and (variadic-params? %)
+                      (= (inc core-n) (fixed-param-count %)))
+                wrapper-params)
+          (some fixed-sibling-accounted-for? core-arglists)))))
+
 (defn- validate-arity-coverage!
   "Asserts that the wrapper covers every arity of its core counterpart except,
   when `omits-transducer?` is declared, a single transducer arity.
@@ -103,10 +131,16 @@
   This keeps the arity audit true by construction: a wrapper cannot silently
   drop a documented clojure.core arity, and the transducer note cannot be
   claimed for a fn that has no transducer arity (or withheld from one that
-  does)."
+  does). A variadic core arity may also be covered under the narrow rule of
+  `variadic-arity-covered-by-extension?`."
   [wrapper-name core-sym wrapper-params omits-transducer?]
   (let [core-arglists (:arglists (meta (core-var core-sym)))
-        uncovered (remove #(arity-covered? wrapper-params %) core-arglists)
+        covered? (fn [core-params]
+                   (or (arity-covered? wrapper-params core-params)
+                       (variadic-arity-covered-by-extension?
+                        wrapper-params core-arglists omits-transducer?
+                        core-params)))
+        uncovered (remove covered? core-arglists)
         expected (if omits-transducer?
                    (and (= 1 (count uncovered))
                         (transducer-arity? (first uncovered)))

@@ -12,10 +12,33 @@
 ;; a docstring sentence pointing users at clojure.core.
 
 (ns consistent-lib.core
+  "Coll-first wrappers for clojure.core sequence functions.
+
+  Every public var is a pure rename of the clojure.core fn of the same name:
+  same behavior, with the primary collection moved to argument 1.
+
+  Recommended usage is an alias:
+
+      (ns my.app
+        (:require [consistent-lib.core :as c]))
+
+      (-> [1 2 3 4]
+          (c/map inc)
+          (c/filter even?))
+
+  Avoid `(:require [consistent-lib.core :refer :all])`: almost every name here
+  shadows a clojure.core fn (map, filter, reduce, take, ...), so a blanket
+  refer silently swaps the argument order of core calls throughout the
+  namespace and makes the compiler warn about every replaced var. If you
+  `:refer` specific names, exclude them from clojure.core too, e.g.
+  `(:refer-clojure :exclude [map])`."
   (:refer-clojure :exclude [partition partition-all partition-by take drop
                             take-nth take-while drop-while split-at split-with
                             group-by interleave interpose concat some remove
-                            subvec reduce])
+                            subvec reduce
+                            map filter mapcat keep map-indexed keep-indexed
+                            every? not-every? not-any? sort-by take-last
+                            drop-last replace reduce-kv])
   (:require [consistent-lib.impl :refer [defwrapper]]))
 
 (defwrapper partition
@@ -75,6 +98,57 @@
 
 (defwrapper reduce
   [[coll f]      [f coll]]
+  [[coll f init] [f init coll]])
+;; ---------------------------------------------------------------------------
+;; Coll-first wrappers for the fn-first core fns. Multi-collection
+;; arities keep the first collection first and the fn second, with any further
+;; collections after it: (map coll f c2 c3 & colls).
+
+(defwrapper ^:omit-transducer-arity map
+  [[coll f]                [f coll]]
+  [[coll f c2]             [f coll c2]]
+  [[coll f c2 c3]          [f coll c2 c3]]
+  [[coll f c2 c3 & colls]  [f coll c2 c3 colls]])
+
+(defwrapper ^:omit-transducer-arity filter
+  [[coll pred] [pred coll]])
+
+(defwrapper ^:omit-transducer-arity mapcat
+  [[coll f & colls] [f coll colls]])
+
+(defwrapper ^:omit-transducer-arity keep
+  [[coll f] [f coll]])
+
+(defwrapper ^:omit-transducer-arity map-indexed
+  [[coll f] [f coll]])
+
+(defwrapper ^:omit-transducer-arity keep-indexed
+  [[coll f] [f coll]])
+
+(defwrapper every?
+  [[coll pred] [pred coll]])
+
+(defwrapper not-every?
+  [[coll pred] [pred coll]])
+
+(defwrapper not-any?
+  [[coll pred] [pred coll]])
+
+(defwrapper sort-by
+  [[coll keyfn]      [keyfn coll]]
+  [[coll keyfn comp] [keyfn comp coll]])
+
+(defwrapper take-last
+  [[coll n] [n coll]])
+
+(defwrapper drop-last
+  [[coll]   [coll]]
+  [[coll n] [n coll]])
+
+(defwrapper ^:omit-transducer-arity replace
+  [[coll smap] [smap coll]])
+
+(defwrapper reduce-kv
   [[coll f init] [f init coll]])
 
 ;; Example usage

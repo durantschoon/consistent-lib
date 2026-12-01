@@ -2,7 +2,7 @@
 ;; sequence operations. Zero runtime dependencies beyond Clojure itself;
 ;; the test runner is :test-scoped.
 
-{:paths ["src"]
+{:paths ["src" "resources"]
 
  :deps {org.clojure/clojure {:mvn/version "1.12.3"}}
 

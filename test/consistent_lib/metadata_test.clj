@@ -10,7 +10,7 @@
 (def ^:private expected-public-count
   "The current public surface of consistent-lib.core. Asserted so that
   adding or losing a wrapper is a deliberate, visible change."
-  18)
+  32)
 
 (defn- public-vars
   "The public vars of consistent-lib.core, in a stable (name) order."

@@ -104,7 +104,8 @@
 (def ^:private wrappers-omitting-transducer-arity
   "Wrapper names whose clojure.core counterpart has a (1-arg) transducer arity."
   '#{partition-all partition-by take drop take-nth take-while drop-while
-     interpose remove})
+     interpose remove
+     map filter mapcat keep map-indexed keep-indexed replace})
 
 (defn- transducer-sentence
   "The policy sentence expected in a wrapper docstring for `wrapper-name`."
@@ -161,3 +162,168 @@
                '(consistent-lib.impl/defwrapper take
                   [[coll n] [n coll]])))
          "must cover every clojure.core/take arity"))))
+
+;; ---------------------------------------------------------------------------
+;; Variadic extension rule: a variadic core arity with n fixed params is
+;; covered by a variadic wrapper arity with n+1 fixed params, provided core also
+;; has a fixed n-param arity that is covered or is the declared transducer
+;; arity. Nothing broader.
+
+(deftest defwrapper-variadic-extension-coverage-test
+  (testing "accepts the mapcat shape: core ([f] [f & colls]), wrapper [coll f & colls]"
+    (is (nil? (expansion-error-message
+               '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
+                  [[coll f & colls] [f coll colls]])))))
+  (testing "accepts when the fixed n-param sibling is covered rather than omitted"
+    (is (nil? (expansion-error-message
+               '(consistent-lib.impl/defwrapper max
+                  [[x] [x]]
+                  [[x y] [x y]]
+                  [[x y z & more] [x y z more]])))))
+  (testing "rejects when the fixed n-param sibling is neither covered nor omitted"
+    (is (string/includes?
+         (str (expansion-error-message
+               '(consistent-lib.impl/defwrapper max
+                  [[x] [x]]
+                  [[x y z & more] [x y z more]])))
+         "must cover every clojure.core/max arity")))
+  (testing "the mapcat shape without the transducer declaration is rejected"
+    (is (string/includes?
+         (str (expansion-error-message
+               '(consistent-lib.impl/defwrapper mapcat
+                  [[coll f & colls] [f coll colls]])))
+         "must cover every clojure.core/mapcat arity")))
+  (testing "only n+1 fixed params qualify, not n+2"
+    (is (string/includes?
+         (str (expansion-error-message
+               '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
+                  [[coll f c2 & colls] [f coll c2 colls]])))
+         "except exactly one transducer arity")))
+  (testing "still rejects a wrapper that drops a fixed core arity"
+    (is (string/includes?
+         (str (expansion-error-message
+               '(consistent-lib.impl/defwrapper ^:omit-transducer-arity map
+                  [[coll f c2 & colls] [f coll c2 colls]])))
+         "except exactly one transducer arity"))))
+
+;; ---------------------------------------------------------------------------
+;; Coll-first wrappers for fn-first core fns. Each assertion compares
+;; the wrapper against the equivalent direct clojure.core call.
+
+(deftest map-test
+  (testing "basic: one collection"
+    (is (= (clojure.core/map inc [1 2 3]) (c/map [1 2 3] inc))))
+  (testing "empty collection"
+    (is (= (clojure.core/map inc []) (c/map [] inc))))
+  (testing "multi-coll: first coll first, fn second, remaining colls after"
+    (is (= (clojure.core/map + [1 2] [10 20])
+           (c/map [1 2] + [10 20])))
+    (is (= (clojure.core/map vector [1 2 3] [:a :b] ["x" "y" "z"])
+           (c/map [1 2 3] vector [:a :b] ["x" "y" "z"])))
+    (is (= (clojure.core/map + [1 2] [10 20] [100 200] [1000 2000] [5 5])
+           (c/map [1 2] + [10 20] [100 200] [1000 2000] [5 5])))))
+
+(deftest filter-test
+  (testing "basic"
+    (is (= (clojure.core/filter even? [1 2 3 4]) (c/filter [1 2 3 4] even?))))
+  (testing "empty collection"
+    (is (= (clojure.core/filter even? []) (c/filter [] even?)))))
+
+(deftest mapcat-test
+  (testing "basic: one collection"
+    (is (= (clojure.core/mapcat reverse [[1 2] [3 4]])
+           (c/mapcat [[1 2] [3 4]] reverse))))
+  (testing "empty collection"
+    (is (= (clojure.core/mapcat reverse []) (c/mapcat [] reverse))))
+  (testing "multi-coll: first coll first, fn second, remaining colls after"
+    (is (= (clojure.core/mapcat list [1 2] [:a :b])
+           (c/mapcat [1 2] list [:a :b])))
+    (is (= (clojure.core/mapcat vector [1 2] [:a :b] ["x" "y"])
+           (c/mapcat [1 2] vector [:a :b] ["x" "y"])))))
+
+(deftest keep-test
+  (testing "basic"
+    (is (= (clojure.core/keep {:a 1 :c 3} [:a :b :c])
+           (c/keep [:a :b :c] {:a 1 :c 3}))))
+  (testing "empty collection"
+    (is (= (clojure.core/keep identity []) (c/keep [] identity)))))
+
+(deftest map-indexed-test
+  (testing "basic"
+    (is (= (clojure.core/map-indexed vector [:a :b :c])
+           (c/map-indexed [:a :b :c] vector))))
+  (testing "empty collection"
+    (is (= (clojure.core/map-indexed vector []) (c/map-indexed [] vector)))))
+
+(deftest keep-indexed-test
+  (testing "basic"
+    (let [f (fn [i x] (when (odd? i) x))]
+      (is (= (clojure.core/keep-indexed f [:a :b :c :d])
+             (c/keep-indexed [:a :b :c :d] f)))))
+  (testing "empty collection"
+    (is (= (clojure.core/keep-indexed vector []) (c/keep-indexed [] vector)))))
+
+(deftest every?-test
+  (testing "basic"
+    (is (= (clojure.core/every? even? [2 4]) (c/every? [2 4] even?)))
+    (is (= (clojure.core/every? even? [2 3]) (c/every? [2 3] even?))))
+  (testing "empty collection"
+    (is (= (clojure.core/every? even? []) (c/every? [] even?)))))
+
+(deftest not-every?-test
+  (testing "basic"
+    (is (= (clojure.core/not-every? even? [2 4]) (c/not-every? [2 4] even?)))
+    (is (= (clojure.core/not-every? even? [2 3]) (c/not-every? [2 3] even?))))
+  (testing "empty collection"
+    (is (= (clojure.core/not-every? even? []) (c/not-every? [] even?)))))
+
+(deftest not-any?-test
+  (testing "basic"
+    (is (= (clojure.core/not-any? odd? [2 4]) (c/not-any? [2 4] odd?)))
+    (is (= (clojure.core/not-any? odd? [2 3]) (c/not-any? [2 3] odd?))))
+  (testing "empty collection"
+    (is (= (clojure.core/not-any? odd? []) (c/not-any? [] odd?)))))
+
+(deftest sort-by-test
+  (testing "basic: keyfn only"
+    (is (= (clojure.core/sort-by count ["ccc" "a" "bb"])
+           (c/sort-by ["ccc" "a" "bb"] count))))
+  (testing "keyfn and comparator"
+    (is (= (clojure.core/sort-by count > ["ccc" "a" "bb"])
+           (c/sort-by ["ccc" "a" "bb"] count >))))
+  (testing "empty collection"
+    (is (= (clojure.core/sort-by count []) (c/sort-by [] count)))
+    (is (= (clojure.core/sort-by count > []) (c/sort-by [] count >)))))
+
+(deftest take-last-test
+  (testing "basic"
+    (is (= (clojure.core/take-last 2 [1 2 3 4]) (c/take-last [1 2 3 4] 2)))
+    (is (= (clojure.core/take-last 5 [1 2]) (c/take-last [1 2] 5))))
+  (testing "empty collection"
+    (is (= (clojure.core/take-last 2 []) (c/take-last [] 2)))))
+
+(deftest drop-last-test
+  (testing "basic: default n"
+    (is (= (clojure.core/drop-last [1 2 3 4]) (c/drop-last [1 2 3 4]))))
+  (testing "basic: explicit n"
+    (is (= (clojure.core/drop-last 2 [1 2 3 4]) (c/drop-last [1 2 3 4] 2))))
+  (testing "empty collection"
+    (is (= (clojure.core/drop-last []) (c/drop-last [])))
+    (is (= (clojure.core/drop-last 2 []) (c/drop-last [] 2)))))
+
+(deftest replace-test
+  (testing "basic: coll is primary, smap is the lookup table"
+    (is (= (clojure.core/replace {:a 1 :b 2} [:a :b :c])
+           (c/replace [:a :b :c] {:a 1 :b 2})))
+    (is (= (clojure.core/replace [:zero :one :two] [0 2 5])
+           (c/replace [0 2 5] [:zero :one :two]))))
+  (testing "empty collection"
+    (is (= (clojure.core/replace {:a 1} []) (c/replace [] {:a 1})))))
+
+(deftest reduce-kv-test
+  (testing "basic"
+    (let [f (fn [acc k v] (assoc acc v k))]
+      (is (= (clojure.core/reduce-kv f {} {:a 1 :b 2})
+             (c/reduce-kv {:a 1 :b 2} f {})))))
+  (testing "empty collection"
+    (is (= (clojure.core/reduce-kv + 0 {}) (c/reduce-kv {} + 0)))))
