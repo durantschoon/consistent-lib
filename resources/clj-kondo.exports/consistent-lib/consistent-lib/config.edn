@@ -1,6 +1,8 @@
 ;; clj-kondo export config for consumers of consistent-lib.
 ;;
-;; Import it into your project, then analyze your dependencies with it active:
+;; Import it into your project, then analyze your dependencies with it active
+;; (two passes: the first copies this config into .clj-kondo/, the second
+;; analyzes the library with the config in force):
 ;;
 ;;     clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
 ;;     clj-kondo --lint "$(clojure -Spath)" --dependencies
@@ -12,14 +14,16 @@
 ;; `map`, `filter`, ... to clojure.core and reports false type errors for every
 ;; coll-first call, and a misspelled `c/mapp` goes unreported.
 ;;
-;; Linting defwrapper as `declare` registers each wrapper name as a var of
-;; consistent-lib.core. That is all it does: it suppresses no warning, and it
-;; does not give arity checking (the library's own .clj-kondo hook does that, but
-;; a hook needs a second file in this export directory).
+;; The analyze-call hook (hooks/consistent_lib/impl.clj next to this file, a
+;; copy of the library's own .clj-kondo hook) rewrites each defwrapper form into
+;; the defn it expands to. Each wrapper is therefore registered as a var of
+;; consistent-lib.core WITH its arities, so a wrong-arity call such as
+;; (c/map [1 2 3]) is reported in consumer code. The hook suppresses no warning.
 ;;
 ;; Consumers who alias the namespace, (:require [consistent-lib.core :as c]), or
 ;; :refer specific names get no shadowing warnings with or without this config.
 ;; clj-kondo's :refer-all warning is deliberately left on; see the
 ;; consistent-lib.core namespace docstring.
 
-{:lint-as {consistent-lib.impl/defwrapper clojure.core/declare}}
+{:hooks {:analyze-call
+         {consistent-lib.impl/defwrapper hooks.consistent-lib.impl/defwrapper}}}

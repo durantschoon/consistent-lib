@@ -1,22 +1,54 @@
 # consistent-lib
 
-A Clojure library that provides consistent, collection-first versions of common sequence operations. While Clojure's core functions are powerful, they sometimes vary in their argument order. This library ensures a consistent interface where collection functions always take their primary operand (the collection) as their first argument.
+[![CI](https://github.com/durantschoon/consistent-lib/actions/workflows/ci.yml/badge.svg)](https://github.com/durantschoon/consistent-lib/actions/workflows/ci.yml)
+[![cljdoc badge](https://cljdoc.org/badge/io.github.durantschoon/consistent-lib)](https://cljdoc.org/d/io.github.durantschoon/consistent-lib)
+[![Clojars Project](https://img.shields.io/clojars/v/io.github.durantschoon/consistent-lib.svg)](https://clojars.org/io.github.durantschoon/consistent-lib)
+
+Collection-first versions of `clojure.core` sequence functions, for Clojure and
+ClojureScript. Every function here is a pure rename of the `clojure.core` function
+of the same name: same behavior, with the primary collection moved to argument 1,
+so a whole pipeline threads with `->`.
 
 ## Motivation
 
-In Clojure's core library, some functions take the collection as their first argument (like `map`), while others take it as their second argument (like `partition`). This inconsistency can make code less intuitive and harder to thread using `->` and `->>` macros. This library provides wrapped versions of these functions with a consistent argument order.
+In `clojure.core`, some functions take the collection first (`conj`, `assoc`,
+`subvec`) and the sequence functions take it last (`map`, `filter`, `partition`,
+`take`). Mixing them forces you to switch between `->` and `->>` mid-pipeline.
+consistent-lib wraps the sequence functions so the collection always comes first.
 
-This library was inspired by the discussion in the [Clojure Google Group](https://groups.google.com/g/clojure/c/iyyNyWs53dc) about function argument ordering consistency.
+This library was inspired by the discussion in the
+[Clojure Google Group](https://groups.google.com/g/clojure/c/iyyNyWs53dc) about
+function argument ordering consistency.
 
 ## Installation
 
-Add the following to your project.clj dependencies:
+deps.edn:
 
 ```clojure
-[consistent-lib "0.1.0"]
+io.github.durantschoon/consistent-lib {:mvn/version "0.1.0"}
 ```
 
+Leiningen / Boot:
+
+```clojure
+[io.github.durantschoon/consistent-lib "0.1.0"]
+```
+
+The only runtime dependency is Clojure itself.
+
 ## Usage
+
+Require the namespace under an alias:
+
+```clojure
+(ns my.app
+  (:require [consistent-lib.core :as c]))
+```
+
+Do not use `(:require [consistent-lib.core :refer :all])`: almost every name here
+shadows a `clojure.core` function, so a blanket refer silently swaps the argument
+order of every core call in the namespace. If you `:refer` specific names, exclude
+them from `clojure.core` with `(:refer-clojure :exclude [...])`.
 
 ```clojure
 (require '[consistent-lib.core :as c])
@@ -28,79 +60,219 @@ Add the following to your project.clj dependencies:
 ;; Instead of (take-while odd? [1 3 4 5 7])
 (c/take-while [1 3 4 5 7] odd?)
 ;; => (1 3)
+
+;; Instead of (map inc [1 2 3])
+(c/map [1 2 3] inc)
+;; => (2 3 4)
+
+;; Instead of (reduce + 10 [1 2 3])
+(c/reduce [1 2 3] + 10)
+;; => 16
 ```
 
-### Thread-first Examples
-
-The consistent argument order makes it natural to use the thread-first macro (`->`), leading to more readable data transformations:
+Functions that take several collections keep the first collection first, then the
+function, then the remaining collections:
 
 ```clojure
-;; Without consistent-lib, mixing -> and ->> gets confusing:
-(-> (range 10)
-    (->> (partition 2))    ; have to switch to ->>
-    (map inc)             ; back to ->
-    (->> (partition-all 3))) ; switch to ->> again
+;; Instead of (map + [1 2 3] [10 20 30])
+(c/map [1 2 3] + [10 20 30])
+;; => (11 22 33)
 
-;; With consistent-lib, everything flows naturally with ->:
-(-> (range 10)
-    (c/partition 2)
-    (map inc)
-    (c/partition-all 3))
-
-;; More complex example showing natural data flow:
-(-> [1 2 3 4 5 6 7 8 9 10]
-    (c/partition-by odd?)     ; split into odd/even groups
-    (c/take 3)               ; take first 3 groups
-    (c/partition-all 2)      ; pair the groups
-    flatten)
-;; => (1 2 3 3 5)
-
-;; Processing a sequence with multiple transformations:
-(-> [0 1 2 3 4 5 6 7 8 9]
-    (c/drop-while #(< % 3))  ; drop numbers less than 3
-    (c/take 4)               ; take next 4 numbers
-    (c/partition 2))         ; group in pairs
-;; => ((3 4) (5 6))
+;; Instead of (mapcat reverse [[1 2] [3 4]])
+(c/mapcat [[1 2] [3 4]] reverse)
+;; => (2 1 4 3)
 ```
 
-## Available Functions
+### Thread-first examples
 
-All functions take their collection argument first:
+With `clojure.core`, a pipeline that mixes collection-first and collection-last
+functions has to switch threading macros:
 
-- `partition`: Partition a collection into n-sized chunks
-- `partition-all`: Like partition but includes partial chunks
-- `partition-by`: Partition collection by a function
-- `take`: Take n items from a collection
-- `drop`: Drop n items from a collection
-- `take-nth`: Take every nth item
-- `take-while`: Take items while predicate is true
-- `drop-while`: Drop items while predicate is true
-- `split-at`: Split collection at index
+```clojure
+(-> {:scores [3 9 4 8 1]}
+    :scores
+    (->> (filter even?)      ; switch to ->> for the sequence fns
+         (map inc))
+    (conj 100))              ; back to -> for conj
+;; => (100 5 9)
+```
+
+With consistent-lib, everything threads with `->`:
+
+```clojure
+(-> {:scores [3 9 4 8 1]}
+    :scores
+    (c/filter even?)
+    (c/map inc)
+    (conj 100))
+;; => (100 5 9)
+```
+
+More pipelines:
+
+```clojure
+(-> (range 10)
+    (c/partition 2)
+    (c/map #(apply + %))
+    (c/partition-all 3))
+;; => ((1 5 9) (13 17))
+
+(-> [0 1 2 3 4 5 6 7 8 9]
+    (c/drop-while #(< % 3))  ; drop numbers less than 3
+    (c/take 4)               ; take the next 4
+    (c/partition 2))         ; group in pairs
+;; => ((3 4) (5 6))
+
+(-> [1 2 3 4 5 6 7 8 9 10]
+    (c/partition-by #(< % 4))  ; split where the predicate flips
+    (c/map #(apply + %))       ; sum each run
+    (c/sort-by -))             ; largest first
+;; => (49 6)
+
+(-> ["apple" "avocado" "banana" "blueberry" "cherry"]
+    (c/group-by first)
+    (c/reduce-kv (fn [m k v] (assoc m k (count v))) {}))
+;; => {\a 2, \b 2, \c 1}
+```
+
+## Available functions
+
+All 32 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
+of the same name. Each var's docstring is the `clojure.core` docstring plus a note,
+and its `:arglists` show the wrapper's own (collection-first) argument order.
+
+Splitting and chunking:
+
+- `(partition coll n)`, `(partition coll n step)`, `(partition coll n step pad)`
+- `(partition-all coll n)`, `(partition-all coll n step)`
+- `(partition-by coll f)`
+- `(split-at coll idx)`
+- `(split-with coll pred)`
+- `(group-by coll f)`
+
+Taking and dropping:
+
+- `(take coll n)`, `(drop coll n)`
+- `(take-nth coll n)`
+- `(take-while coll pred)`, `(drop-while coll pred)`
+- `(take-last coll n)`
+- `(drop-last coll)`, `(drop-last coll n)`
+- `(subvec coll start)`, `(subvec coll start end)`
+
+Transforming:
+
+- `(map coll f)`, `(map coll f c2)`, `(map coll f c2 c3)`, `(map coll f c2 c3 & colls)`
+- `(map-indexed coll f)`
+- `(mapcat coll f & colls)`
+- `(filter coll pred)`, `(remove coll pred)`
+- `(keep coll f)`, `(keep-indexed coll f)`
+- `(replace coll smap)`
+- `(sort-by coll keyfn)`, `(sort-by coll keyfn comp)`
+- `(interpose coll separator)`
+
+Combining:
+
+- `(concat & colls)`
+- `(interleave & colls)`
+
+Reducing:
+
+- `(reduce coll f)`, `(reduce coll f init)`
+- `(reduce-kv coll f init)`
+
+Predicates:
+
+- `(some coll pred)`
+- `(every? coll pred)`, `(not-every? coll pred)`, `(not-any? coll pred)`
+
+`concat`, `interleave` and `subvec` already take their collection first in
+`clojure.core`; they are included so that one alias covers the whole family.
+
+### What is not wrapped
+
+- **Transducer arities.** `(c/map f)` and friends do not exist. Wrappers whose core
+  function has a transducer arity say so in their docstring; use
+  `clojure.core/map` etc. directly for transducers.
+- Only the functions listed above are wrapped. Everything else in `clojure.core`
+  is unchanged and still available under its usual name.
+
+## ClojureScript
+
+`consistent-lib.core` is a `.cljc` namespace; in ClojureScript the wrappers delegate
+to `cljs.core`. The wrappers are generated by a JVM-side macro
+(`consistent-lib.impl`, loaded through `:require-macros`), so a ClojureScript
+consumer needs nothing extra. Known differences:
+
+- **Docstrings name `clojure.core`.** The macro reads the docstring from the JVM
+  var, so in ClojureScript a wrapper's docstring is the `clojure.core` docstring,
+  not the `cljs.core` one.
+- **`reduce` over an empty collection with a function lacking a 0-arity.** On the
+  JVM, `(c/reduce [] -)` throws an `ArityException`, exactly as `(reduce - [])`
+  does; ClojureScript does not check arity, so it returns `NaN` (and `max`/`min`
+  return `nil`), exactly as `cljs.core/reduce` does. Each wrapper matches its own
+  platform's core.
+
+## clj-kondo
+
+The library ships a clj-kondo config in its jar. Import it, then analyze your
+dependencies with it active (two passes):
+
+```bash
+clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
+clj-kondo --lint "$(clojure -Spath)" --dependencies
+```
+
+The imported hook teaches clj-kondo what each wrapper is, so a misspelled `c/mapp`
+is reported as an unresolved var and a wrong-arity call such as `(c/map [1 2 3])` is
+reported as an arity error. Lein users substitute `lein classpath` for
+`clojure -Spath`.
 
 ## Development
 
-### Running Tests
+The gates (also run by CI on every push and pull request to `main`, see
+`.github/workflows/ci.yml`):
 
-The project uses `clojure.test`. To run the tests:
+```bash
+clojure -X:test             # JVM tests, including generative equivalence tests
+clj-kondo --lint src test   # static analysis, 0 errors and 0 warnings expected
+clojure -M:cljs-test        # ClojureScript tests on node (needs node on PATH)
+```
 
-1. Using Leiningen:
-   ```bash
-   lein test
-   ```
+CI also runs `cljfmt check` as an advisory (non-blocking) step.
 
-2. Using Clojure CLI:
-   ```bash
-   clj -X:test
-   ```
+To run the tests from a REPL started with `clojure -M:test`:
 
-3. From the REPL:
-   ```clojure
-   (require 'consistent-lib.core-test)
-   (run-tests 'consistent-lib.core-test)
-   ```
+```clojure
+(require 'clojure.test 'consistent-lib.core-test)
+(clojure.test/run-tests 'consistent-lib.core-test)
+```
+
+## Releasing
+
+Build tooling is in `build.clj` (tools.build, `:build` alias). The version lives in
+`build.clj` (`version`); update `CHANGELOG.md` and the install snippets above with it.
+
+```bash
+clojure -T:build jar       # target/consistent-lib-0.1.0.jar, pom inside the jar
+clojure -T:build install   # jar, then install into the local Maven repository
+clojure -T:build deploy    # jar, then deploy to Clojars
+```
+
+`deploy` needs two environment variables:
+
+- `CLOJARS_USERNAME`: your Clojars user name
+- `CLOJARS_PASSWORD`: a Clojars **deploy token** (not your account password)
+
+The pom's SCM tag is `v<version>`; tag and push that commit before deploying so
+cljdoc can find the sources:
+
+```bash
+git tag v0.1.0 && git push origin v0.1.0
+CLOJARS_USERNAME=... CLOJARS_PASSWORD=... clojure -T:build deploy
+```
 
 ## License
 
 Copyright 2024
 
-Distributed under the Eclipse Public License version 1.0.
+Distributed under the Eclipse Public License version 2.0 (see `LICENSE`).

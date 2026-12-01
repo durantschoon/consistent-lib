@@ -25,4 +25,10 @@
                            org.clojure/test.check {:mvn/version "1.1.1"}}
               :main-opts ["-m" "cljs-test-runner.main"
                           "--dir" "test"
-                          "--out" "target/cljs-test-runner-out"]}}}
+                          "--out" "target/cljs-test-runner-out"]}
+
+  ;; clojure -T:build jar | install | deploy  — release tooling,
+  ;; see build.clj. Tool-scoped: these deps never reach a consumer.
+  :build {:deps {io.github.clojure/tools.build {:mvn/version "0.10.14"}
+                 slipset/deps-deploy {:mvn/version "0.2.5"}}
+          :ns-default build}}}
