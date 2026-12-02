@@ -34,7 +34,8 @@ Leiningen / Boot:
 [io.github.durantschoon/consistent-lib "0.1.0"]
 ```
 
-The only runtime dependency is Clojure itself.
+Requires Clojure 1.10.3+ (CI tests 1.10.3 and 1.12.3). The only runtime
+dependency is Clojure itself.
 
 ## Usage
 
@@ -46,9 +47,11 @@ Require the namespace under an alias:
 ```
 
 Do not use `(:require [consistent-lib.core :refer :all])`: almost every name here
-shadows a `clojure.core` function, so a blanket refer silently swaps the argument
-order of every core call in the namespace. If you `:refer` specific names, exclude
-them from `clojure.core` with `(:refer-clojure :exclude [...])`.
+shadows a `clojure.core` function, so a blanket refer replaces `map`, `filter`,
+`reduce`, `take` and the rest with the collection-first versions throughout the
+namespace, and the compiler warns about every replaced var. If you `:refer`
+specific names, exclude them from `clojure.core` with
+`(:refer-clojure :exclude [...])`.
 
 ```clojure
 (require '[consistent-lib.core :as c])
@@ -135,6 +138,33 @@ More pipelines:
 ;; => {\a 2, \b 2, \c 1}
 ```
 
+### Mistakes and error messages
+
+Calling a wrapper with `clojure.core`'s argument order does not produce a helpful
+error; the collection lands where the wrapper expects a number or a function. In
+a REPL (Clojure 1.10.3, JDK 21):
+
+```clojure
+user=> (c/take 3 [1 2 3])
+Error printing return value (ClassCastException) at clojure.lang.Numbers/isPos (Numbers.java:121).
+class clojure.lang.PersistentVector cannot be cast to class java.lang.Number (clojure.lang.PersistentVector is in unnamed module of loader 'app'; java.lang.Number is in module java.base of loader 'bootstrap')
+
+user=> (c/map inc [1 2 3])
+Error printing return value (IllegalArgumentException) at clojure.lang.RT/seqFrom (RT.java:557).
+Don't know how to create ISeq from: clojure.core$inc
+```
+
+The mitigation is the clj-kondo hook the library ships (see [clj-kondo](#clj-kondo)
+below). With it imported, clj-kondo reports both mistakes, and wrong-arity calls,
+before you run them (here the two calls above sit on lines 4 and 5 of a consumer
+file):
+
+```text
+src/demo/core.clj:4:30: error: Expected: seqable collection, received: positive integer.
+src/demo/core.clj:4:32: error: Expected: natural integer, received: vector.
+src/demo/core.clj:5:28: error: Expected: seqable collection, received: function.
+```
+
 ## Available functions
 
 All 34 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
@@ -211,6 +241,10 @@ consumer needs nothing extra. Known differences:
   return `nil`), exactly as `cljs.core/reduce` does. Each wrapper matches its own
   platform's core.
 
+`consistent-lib.impl` (the macro namespace) is internal: it is not part of the
+public API and is outside the append-only promise (public vars of
+`consistent-lib.core` are never renamed or removed), so it may change in any release.
+
 ## clj-kondo
 
 The library ships a clj-kondo config in its jar. Import it, then analyze your
@@ -237,7 +271,16 @@ clj-kondo --lint src test   # static analysis, 0 errors and 0 warnings expected
 clojure -M:cljs-test        # ClojureScript tests on node (needs node on PATH)
 ```
 
-CI also runs `cljfmt check` as an advisory (non-blocking) step.
+CI also runs `cljfmt check` as an advisory (non-blocking) step, and runs the JVM
+tests on both the declared floor (Clojure 1.10.3) and Clojure 1.12.3.
+
+After editing `src/consistent_lib/impl.clj` (the wrapper macro), delete the
+ClojureScript build output before running the cljs tests; the runner does not notice
+a changed macro and would test the stale build:
+
+```bash
+rm -rf target/cljs-test-runner-out && clojure -M:cljs-test
+```
 
 To run the tests from a REPL started with `clojure -M:test`:
 
@@ -272,6 +315,6 @@ CLOJARS_USERNAME=... CLOJARS_PASSWORD=... clojure -T:build deploy
 
 ## License
 
-Copyright 2024
+Copyright © 2024-2026 Durant Schoon
 
 Distributed under the Eclipse Public License version 2.0 (see `LICENSE`).

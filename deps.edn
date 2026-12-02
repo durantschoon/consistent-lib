@@ -4,7 +4,9 @@
 
 {:paths ["src" "resources"]
 
- :deps {org.clojure/clojure {:mvn/version "1.12.3"}}
+ ;; The declared floor: the lowest Clojure the unchanged JVM suite
+ ;; passes on. CI also runs the suite against 1.12.3.
+ :deps {org.clojure/clojure {:mvn/version "1.10.3"}}
 
  :aliases
  {;; clojure -X:test  — runs every deftest under test/

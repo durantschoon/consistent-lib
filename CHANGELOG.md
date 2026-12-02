@@ -37,6 +37,9 @@ First release, published as `io.github.durantschoon/consistent-lib`.
 - A clj-kondo config in the jar
   (`clj-kondo.exports/io.github.durantschoon/consistent-lib`), with a hook that
   gives consumers arity checking on wrapper calls.
+- Requires Clojure 1.10.3 or later. The pom's Clojure dependency is 1.10.3, the
+  lowest version the test suite passes on; CI runs the JVM tests on both 1.10.3
+  and 1.12.3.
 
 ### Not included
 

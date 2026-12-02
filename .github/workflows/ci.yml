@@ -2,6 +2,10 @@
 # Blocking: JVM tests, clj-kondo lint, ClojureScript tests on node.
 # Advisory: cljfmt (formatting is advisory, never blocking).
 #
+# The JVM tests run once per Clojure version in the matrix: the floor declared
+# in deps.edn (1.10.3) and 1.12.3. Lint, cljs and cljfmt do not depend
+# on the Clojure version under test, so they run only in the floor entry.
+#
 # Toolchain is pinned to the versions the gates ran green against locally:
 # Clojure CLI 1.12.6.1673, clj-kondo 2026.10.26.
 
@@ -15,7 +19,18 @@ on:
 
 jobs:
   gates:
+    name: gates (Clojure ${{ matrix.clojure }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # deps.edn's own Clojure version: no override.
+          - clojure: '1.10.3'
+            floor: true
+          # Applied with -Sdeps :override-deps (the form the local measurements used).
+          - clojure: '1.12.3'
+            floor: false
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -45,19 +60,28 @@ jobs:
             ~/.m2/repository
             ~/.gitlibs
             ~/.deps.clj
-          key: clojure-deps-${{ runner.os }}-${{ hashFiles('deps.edn') }}
+          key: clojure-deps-${{ runner.os }}-${{ matrix.clojure }}-${{ hashFiles('deps.edn') }}
           restore-keys: |
             clojure-deps-${{ runner.os }}-
 
-      - name: JVM tests
+      - name: JVM tests (Clojure from deps.edn)
+        if: ${{ matrix.floor }}
         run: clojure -X:test
 
+      - name: JVM tests (Clojure ${{ matrix.clojure }} via override-deps)
+        if: ${{ !matrix.floor }}
+        run: |
+          clojure -Sdeps '{:aliases {:v {:override-deps {org.clojure/clojure {:mvn/version "${{ matrix.clojure }}"}}}}}' -X:test:v
+
       - name: Lint (clj-kondo)
+        if: ${{ matrix.floor }}
         run: clj-kondo --lint src test
 
       - name: ClojureScript tests (node)
+        if: ${{ matrix.floor }}
         run: clojure -M:cljs-test
 
       - name: Format check (cljfmt, advisory)
+        if: ${{ matrix.floor }}
         continue-on-error: true
         run: cljfmt check
