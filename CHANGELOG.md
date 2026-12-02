@@ -12,18 +12,20 @@ First release, published as `io.github.durantschoon/consistent-lib`.
 
 ### Added
 
-- `consistent-lib.core`: 32 collection-first wrappers for `clojure.core` sequence
+- `consistent-lib.core`: 34 collection-first wrappers for `clojure.core` sequence
   functions. Each one behaves exactly like the `clojure.core` function of the same
   name, with the primary collection moved to argument 1:
   - splitting and chunking: `partition`, `partition-all`, `partition-by`,
     `split-at`, `split-with`, `group-by`;
   - taking and dropping: `take`, `drop`, `take-nth`, `take-while`, `drop-while`,
-    `take-last`, `drop-last`, `subvec`;
-  - transforming: `map`, `map-indexed`, `mapcat`, `filter`, `remove`, `keep`,
-    `keep-indexed`, `replace`, `sort-by`, `interpose`;
-  - combining: `concat`, `interleave`;
-  - reducing: `reduce`, `reduce-kv`;
+    `take-last`, `drop-last`;
+  - transforming: `map`, `mapv`, `map-indexed`, `mapcat`, `filter`, `filterv`,
+    `remove`, `keep`, `keep-indexed`, `replace`, `sort`, `sort-by`, `interpose`;
+  - reducing: `reduce`, `reductions`, `reduce-kv`, `run!`;
   - predicates: `some`, `every?`, `not-every?`, `not-any?`.
+- A function is wrapped only when `clojure.core` does not already take its
+  primary collection first, so `concat`, `interleave` and `subvec` are not
+  wrapped.
 - Every non-transducer arity of each wrapped function is covered. Multi-collection
   functions take the first collection, then the function, then the other
   collections: `(map coll f c2 c3 & colls)`, `(mapcat coll f & colls)`.

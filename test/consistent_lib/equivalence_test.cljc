@@ -159,10 +159,6 @@
   take-nth): 1 and up."
   (gen/choose 1 12))
 
-(def ^:private gen-extra-colls
-  "0 to 3 collections, for variadic fns that accept zero collections."
-  (gen/vector gen-coll 0 3))
-
 ;; ---------------------------------------------------------------------------
 ;; Specs: one per public var of consistent-lib.core, named <wrapper>-equivalence
 
@@ -240,28 +236,10 @@
   (prop/for-all [[coll f] gen-group-by-input]
                 (equivalent? #(c/group-by coll f) #(group-by f coll))))
 
-(defspec interleave-equivalence num-trials
-  (prop/for-all [colls gen-extra-colls]
-                (let [[c1 c2 c3] colls]
-                  (case (count colls)
-                    0 (equivalent? #(c/interleave) #(interleave))
-                    1 (equivalent? #(c/interleave c1) #(interleave c1))
-                    2 (equivalent? #(c/interleave c1 c2) #(interleave c1 c2))
-                    3 (equivalent? #(c/interleave c1 c2 c3) #(interleave c1 c2 c3))))))
-
 (defspec interpose-equivalence num-trials
   (prop/for-all [coll gen-coll
                  separator (gen/one-of [gen-elem (gen/return :sep)])]
                 (equivalent? #(c/interpose coll separator) #(interpose separator coll))))
-
-(defspec concat-equivalence num-trials
-  (prop/for-all [colls gen-extra-colls]
-                (let [[c1 c2 c3] colls]
-                  (case (count colls)
-                    0 (equivalent? #(c/concat) #(concat))
-                    1 (equivalent? #(c/concat c1) #(concat c1))
-                    2 (equivalent? #(c/concat c1 c2) #(concat c1 c2))
-                    3 (equivalent? #(c/concat c1 c2 c3) #(concat c1 c2 c3))))))
 
 (defspec some-equivalence num-trials
   (prop/for-all [coll gen-coll
@@ -272,20 +250,6 @@
   (prop/for-all [coll gen-coll
                  pred gen-pred]
                 (equivalent? #(c/remove coll pred) #(remove pred coll))))
-
-(def ^:private gen-subvec-input
-  "A [v start end] triple with 0 <= start <= end <= (count v)."
-  (gen/let [v gen-vector
-            start (gen/choose 0 (count v))
-            end (gen/choose start (count v))]
-    [v start end]))
-
-(defspec subvec-equivalence num-trials
-  (prop/for-all [[v start end] gen-subvec-input
-                 arity (gen/elements [2 3])]
-                (case arity
-                  2 (equivalent? #(c/subvec v start) #(subvec v start))
-                  3 (equivalent? #(c/subvec v start end) #(subvec v start end)))))
 
 (defspec reduce-equivalence num-trials
   (prop/for-all [coll gen-coll
@@ -402,6 +366,65 @@
 (defspec reduce-kv-equivalence num-trials
   (prop/for-all [[coll f init] gen-reduce-kv-input]
                 (equivalent? #(c/reduce-kv coll f init) #(reduce-kv f init coll))))
+
+;; mapv, filterv, sort, reductions, run!
+
+(defspec mapv-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 f gen-variadic-fn
+                 extras (gen/vector gen-coll 0 4)]
+                (let [[c2 c3 c4 c5] extras]
+                  (case (count extras)
+                    0 (equivalent? #(c/mapv coll f) #(mapv f coll))
+                    1 (equivalent? #(c/mapv coll f c2) #(mapv f coll c2))
+                    2 (equivalent? #(c/mapv coll f c2 c3) #(mapv f coll c2 c3))
+                    3 (equivalent? #(c/mapv coll f c2 c3 c4) #(mapv f coll c2 c3 c4))
+                    4 (equivalent? #(c/mapv coll f c2 c3 c4 c5)
+                                   #(mapv f coll c2 c3 c4 c5))))))
+
+(defspec filterv-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 pred gen-pred]
+                (equivalent? #(c/filterv coll pred) #(filterv pred coll))))
+
+(defspec sort-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 comparator (gen/elements [< > compare reverse-compare])
+                 arity (gen/elements [1 2])]
+                (case arity
+                  1 (equivalent? #(c/sort coll) #(sort coll))
+                  2 (equivalent? #(c/sort coll comparator) #(sort comparator coll)))))
+
+(defspec reductions-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 f gen-reduce-fn
+                 init gen-elem
+                 arity (gen/elements [2 3])]
+                (case arity
+                  2 (equivalent? #(c/reductions coll f) #(reductions f coll))
+                  3 (equivalent? #(c/reductions coll f init)
+                                 #(reductions f init coll)))))
+
+(defn- run!-outcome
+  "Calls `call-with-proc` with a recording proc and returns the outcome of that
+  call together with the sequence of side-effect calls the proc saw, recorded
+  in a fresh atom. The proc records `(f x)` for each element x and, when
+  `stop-on-zero?`, returns a `reduced` on a zero element (run! honors it)."
+  [call-with-proc f stop-on-zero?]
+  (let [calls (atom [])
+        proc (fn [x]
+               (swap! calls conj (f x))
+               (when (and stop-on-zero? (zero? x))
+                 (reduced :stop)))
+        result (outcome #(call-with-proc proc))]
+    [result @calls]))
+
+(defspec run!-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 f gen-unary-fn
+                 stop-on-zero? gen/boolean]
+                (= (run!-outcome #(c/run! coll %) f stop-on-zero?)
+                   (run!-outcome #(run! % coll) f stop-on-zero?))))
 
 ;; ---------------------------------------------------------------------------
 ;; Completeness: a property for every public var, and nothing else

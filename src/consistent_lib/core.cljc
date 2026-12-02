@@ -34,11 +34,11 @@
   `(:refer-clojure :exclude [map])`."
   (:refer-clojure :exclude [partition partition-all partition-by take drop
                             take-nth take-while drop-while split-at split-with
-                            group-by interleave interpose concat some remove
-                            subvec reduce
+                            group-by interpose some remove reduce
                             map filter mapcat keep map-indexed keep-indexed
                             every? not-every? not-any? sort-by take-last
-                            drop-last replace reduce-kv])
+                            drop-last replace reduce-kv
+                            mapv filterv sort reductions run!])
   ;; defwrapper is a JVM-side macro (impl.clj); ClojureScript must load it
   ;; with :require-macros.
   #?(:clj  (:require [consistent-lib.impl :refer [defwrapper]])
@@ -80,24 +80,14 @@
 (defwrapper group-by
   [[coll f] [f coll]])
 
-(defwrapper interleave
-  [[& colls] [colls]])
-
 (defwrapper ^:omit-transducer-arity interpose
   [[coll separator] [separator coll]])
-
-(defwrapper concat
-  [[& colls] [colls]])
 
 (defwrapper some
   [[coll pred] [pred coll]])
 
 (defwrapper ^:omit-transducer-arity remove
   [[coll pred] [pred coll]])
-
-(defwrapper subvec
-  [[coll start]     [coll start]]
-  [[coll start end] [coll start end]])
 
 (defwrapper reduce
   [[coll f]      [f coll]]
@@ -153,6 +143,31 @@
 
 (defwrapper reduce-kv
   [[coll f init] [f init coll]])
+
+;; ---------------------------------------------------------------------------
+;; Same-family core fns that are fn-first or coll-last. None has a
+;; transducer arity. (Inclusion rule: a fn is wrapped only when clojure.core
+;; does not already take its primary collection first.)
+
+(defwrapper mapv
+  [[coll f]               [f coll]]
+  [[coll f c2]            [f coll c2]]
+  [[coll f c2 c3]         [f coll c2 c3]]
+  [[coll f c2 c3 & colls] [f coll c2 c3 colls]])
+
+(defwrapper filterv
+  [[coll pred] [pred coll]])
+
+(defwrapper sort
+  [[coll]      [coll]]
+  [[coll comp] [comp coll]])
+
+(defwrapper reductions
+  [[coll f]      [f coll]]
+  [[coll f init] [f init coll]])
+
+(defwrapper run!
+  [[coll proc] [proc coll]])
 
 ;; Example usage
 (comment

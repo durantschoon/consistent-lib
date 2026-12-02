@@ -137,9 +137,13 @@ More pipelines:
 
 ## Available functions
 
-All 32 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
+All 34 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
 of the same name. Each var's docstring is the `clojure.core` docstring plus a note,
 and its `:arglists` show the wrapper's own (collection-first) argument order.
+
+A function is wrapped only when `clojure.core` does not already take its primary
+collection first; `concat`, `interleave`, `subvec`, `conj` and the like are not
+wrapped, so use them from `clojure.core` as usual.
 
 Splitting and chunking:
 
@@ -157,36 +161,31 @@ Taking and dropping:
 - `(take-while coll pred)`, `(drop-while coll pred)`
 - `(take-last coll n)`
 - `(drop-last coll)`, `(drop-last coll n)`
-- `(subvec coll start)`, `(subvec coll start end)`
 
 Transforming:
 
 - `(map coll f)`, `(map coll f c2)`, `(map coll f c2 c3)`, `(map coll f c2 c3 & colls)`
+- `(mapv coll f)`, `(mapv coll f c2)`, `(mapv coll f c2 c3)`, `(mapv coll f c2 c3 & colls)`
 - `(map-indexed coll f)`
 - `(mapcat coll f & colls)`
-- `(filter coll pred)`, `(remove coll pred)`
+- `(filter coll pred)`, `(filterv coll pred)`, `(remove coll pred)`
 - `(keep coll f)`, `(keep-indexed coll f)`
 - `(replace coll smap)`
+- `(sort coll)`, `(sort coll comp)`
 - `(sort-by coll keyfn)`, `(sort-by coll keyfn comp)`
 - `(interpose coll separator)`
-
-Combining:
-
-- `(concat & colls)`
-- `(interleave & colls)`
 
 Reducing:
 
 - `(reduce coll f)`, `(reduce coll f init)`
+- `(reductions coll f)`, `(reductions coll f init)`
 - `(reduce-kv coll f init)`
+- `(run! coll proc)` (for side effects; returns `nil`)
 
 Predicates:
 
 - `(some coll pred)`
 - `(every? coll pred)`, `(not-every? coll pred)`, `(not-any? coll pred)`
-
-`concat`, `interleave` and `subvec` already take their collection first in
-`clojure.core`; they are included so that one alias covers the whole family.
 
 ### What is not wrapped
 

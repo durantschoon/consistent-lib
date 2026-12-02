@@ -88,15 +88,6 @@
     (is (= (clojure.core/partition-all 3 1 [1 2 3 4])
            (c/partition-all [1 2 3 4] 3 1)))))
 
-(deftest subvec-start-arity-test
-  (testing "subvec [coll start] matches clojure.core/subvec [v start]"
-    (is (= (clojure.core/subvec [1 2 3 4] 2)
-           (c/subvec [1 2 3 4] 2)))
-    (is (= (clojure.core/subvec [1 2 3] 0)
-           (c/subvec [1 2 3] 0)))
-    (is (= (clojure.core/subvec [1 2 3] 3)
-           (c/subvec [1 2 3] 3)))))
-
 ;; ---------------------------------------------------------------------------
 ;; Transducer policy: wrappers whose core fn has a transducer arity
 ;; say so in one docstring sentence; no other wrapper carries it.
@@ -351,3 +342,59 @@
              (c/reduce-kv {:a 1 :b 2} f {})))))
   (testing "empty collection"
     (is (= (clojure.core/reduce-kv + 0 {}) (c/reduce-kv {} + 0)))))
+
+;; ---------------------------------------------------------------------------
+;; mapv, filterv, sort, reductions, run!. Each assertion compares the
+;; wrapper against the equivalent direct clojure.core call.
+
+(deftest mapv-test
+  (testing "basic: one collection"
+    (is (= (clojure.core/mapv inc [1 2 3]) (c/mapv [1 2 3] inc))))
+  (testing "empty collection"
+    (is (= (clojure.core/mapv inc []) (c/mapv [] inc))))
+  (testing "multi-coll: first coll first, fn second, remaining colls after"
+    (is (= (clojure.core/mapv + [1 2] [10 20])
+           (c/mapv [1 2] + [10 20])))
+    (is (= (clojure.core/mapv vector [1 2 3] [:a :b] ["x" "y" "z"])
+           (c/mapv [1 2 3] vector [:a :b] ["x" "y" "z"])))
+    (is (= (clojure.core/mapv + [1 2] [10 20] [100 200] [1000 2000] [5 5])
+           (c/mapv [1 2] + [10 20] [100 200] [1000 2000] [5 5])))))
+
+(deftest filterv-test
+  (testing "basic"
+    (is (= (clojure.core/filterv even? [1 2 3 4]) (c/filterv [1 2 3 4] even?))))
+  (testing "empty collection"
+    (is (= (clojure.core/filterv even? []) (c/filterv [] even?)))))
+
+(deftest sort-test
+  (testing "basic: natural order"
+    (is (= (clojure.core/sort [3 1 2]) (c/sort [3 1 2]))))
+  (testing "basic: explicit comparator"
+    (is (= (clojure.core/sort > [3 1 2]) (c/sort [3 1 2] >))))
+  (testing "empty collection"
+    (is (= (clojure.core/sort []) (c/sort [])))
+    (is (= (clojure.core/sort > []) (c/sort [] >)))))
+
+(deftest reductions-test
+  (testing "basic: no init"
+    (is (= (clojure.core/reductions + [1 2 3]) (c/reductions [1 2 3] +))))
+  (testing "basic: with init"
+    (is (= (clojure.core/reductions conj [] [1 2 3])
+           (c/reductions [1 2 3] conj []))))
+  (testing "empty collection"
+    (is (= (clojure.core/reductions + []) (c/reductions [] +)))
+    (is (= (clojure.core/reductions + 10 []) (c/reductions [] + 10)))))
+
+(deftest run!-test
+  (testing "basic: same side effects in the same order, same return value"
+    (let [core-calls (atom [])
+          wrapper-calls (atom [])]
+      (is (= (clojure.core/run! #(swap! core-calls conj %) [1 2 3])
+             (c/run! [1 2 3] #(swap! wrapper-calls conj %))))
+      (is (= [1 2 3] @core-calls @wrapper-calls))))
+  (testing "empty collection"
+    (let [core-calls (atom [])
+          wrapper-calls (atom [])]
+      (is (= (clojure.core/run! #(swap! core-calls conj %) [])
+             (c/run! [] #(swap! wrapper-calls conj %))))
+      (is (= [] @core-calls @wrapper-calls)))))
