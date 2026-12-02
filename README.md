@@ -276,11 +276,13 @@ create it first:
 mkdir -p .clj-kondo
 clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
 clj-kondo --lint "$(clojure -Spath)" --dependencies
+clj-kondo --lint src test   # your own code: this is where findings appear
 ```
 
-The imported hook teaches clj-kondo what each wrapper is, so a misspelled `c/mapp`
-is reported as an unresolved var and a wrong-arity call such as `(c/map [1 2 3])` is
-reported as an arity error. Lein users substitute `lein classpath` for
+The two `--dependencies` passes only prepare clj-kondo and print nothing. When you
+then lint your own sources, the imported hook teaches clj-kondo what each wrapper is,
+so a misspelled `c/mapp` is reported as an unresolved var and a wrong-arity call such
+as `(c/map [1 2 3])` is reported as an arity error. Lein users substitute `lein classpath` for
 `clojure -Spath`.
 
 ## Development
