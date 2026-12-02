@@ -133,8 +133,8 @@
   "True if the variadic core parameter vector `core-params` (n fixed params) is
   covered by a variadic wrapper arity with exactly n+1 fixed params.
 
-  This is the one narrow refinement of `arity-covered?` (added
-  for `mapcat`: core `([f] [f & colls])`, wrapper `[coll f & colls]`).
+  This is the one narrow refinement of `arity-covered?` (needed for `mapcat`:
+  core `([f] [f & colls])`, wrapper `[coll f & colls]`).
   It is sound only because a call to the core variadic arity with zero rest
   args is a call with exactly n args, so the refinement additionally requires
   that core has a fixed n-param arity which is itself covered by the wrapper,
@@ -161,7 +161,8 @@
   "Asserts that the wrapper covers every arity of its core counterpart except,
   when `omits-transducer?` is declared, a single transducer arity.
 
-  This keeps the arity audit true by construction: a wrapper cannot silently
+  This keeps the arity audit (every non-transducer clojure.core arity is
+  wrapped) true by construction: a wrapper cannot silently
   drop a documented clojure.core arity, and the transducer note cannot be
   claimed for a fn that has no transducer arity (or withheld from one that
   does). A variadic core arity may also be covered under the narrow rule of
@@ -197,7 +198,8 @@
   declared parameter must appear in `core-args` exactly once, `core-args` must
   contain nothing else, and `params` must not declare any parameter twice.
 
-  This enforces that argument order is the only difference: if a spec tried to drop an argument,
+  This makes \"argument order is the only permitted difference\" mechanical:
+  if a spec tried to drop an argument,
   invent one, pass one twice, or pass a computed value through, the multisets
   would differ and the wrapper would fail to compile."
   [wrapper-name params core-args]

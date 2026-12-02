@@ -307,7 +307,7 @@
                     '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
                        [[coll f & colls] [f coll colls]])))))
        ;; The [x y] arity reorders ([y x]) so that this spec is not
-       ;; identity-only, which defwrapper now always rejects. Coverage is unchanged.
+       ;; identity-only, which defwrapper always rejects. Coverage is unchanged.
        (testing "accepts when the fixed n-param sibling is covered rather than omitted"
          (is (nil? (expansion-error-message
                     '(consistent-lib.impl/defwrapper max

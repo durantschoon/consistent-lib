@@ -9,9 +9,8 @@
 ;; .clj-kondo directory).
 ;;
 ;; It contains NO warning suppressions, and none should be added to mask the
-;; argument-order type mismatches this library provokes —
-;; suppression hides the false
-;; positive, a hook removes it.
+;; argument-order type mismatches this library provokes — suppression hides
+;; the false positive, a hook removes it.
 ;;
 ;; With the hook, generated wrappers are analyzed as ordinary defns: call sites
 ;; get arity checking, and a wrong-arity call to a wrapper is an error.
