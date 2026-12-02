@@ -19,3 +19,4 @@ pom.xml.asc
 # Local tool checkouts. Scoped to that one subdirectory
 # so tracked tool settings next to it stay tracked.
 .claude/worktrees/
+logs/
