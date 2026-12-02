@@ -115,6 +115,34 @@
           (is (not mentions?)
               (str wrapper-var " wrongly claims a transducer arity")))))))
 
+(defn- core-doc-lead-in
+  "The lead-in expected before core's verbatim docstring in a wrapper that
+  omits a transducer arity."
+  [wrapper-name]
+  (str "clojure.core/" wrapper-name "'s own docstring follows; any transducer"
+       " arity it describes is not provided here."))
+
+(deftest transducer-lead-in-docstring-test
+  (testing "only wrappers omitting a transducer arity introduce core's text with the lead-in"
+    (doseq [[wrapper-name wrapper-var] (ns-publics 'consistent-lib.core)]
+      (testing (str wrapper-var)
+        (let [docstring (:doc (meta wrapper-var))
+              lead-in? (string/includes? docstring (core-doc-lead-in wrapper-name))
+              any-lead-in? (string/includes? docstring "'s own docstring follows")]
+          (if (contains? wrappers-omitting-transducer-arity wrapper-name)
+            (is lead-in? (str wrapper-var " lacks the core-doc lead-in"))
+            (is (not any-lead-in?)
+                (str wrapper-var " wrongly carries a core-doc lead-in"))))))))
+
+(deftest notes-precede-core-text-test
+  (testing "every wrapper docstring opens with the consistent-lib note"
+    (doseq [[wrapper-name wrapper-var] (ns-publics 'consistent-lib.core)]
+      (is (string/starts-with?
+           (:doc (meta wrapper-var))
+           (str "consistent-lib: coll-first wrapper for clojure.core/"
+                wrapper-name " "))
+          (str wrapper-var " does not open with the consistent-lib note")))))
+
 (deftest transducer-tag-not-leaked-to-var-test
   (testing "the :omit-transducer-arity tag is consumed by defwrapper"
     (is (not-any? #(:omit-transducer-arity (meta %))

@@ -4,7 +4,8 @@
 ;; holding if the definition strategy ever changes again.
 
 (ns consistent-lib.metadata-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as string]
+            [clojure.test :refer [deftest is testing]]
             [consistent-lib.core]))
 
 (def ^:private expected-public-count
@@ -29,6 +30,19 @@
       (let [docstring (:doc (meta wrapper-var))]
         (is (and (string? docstring) (seq docstring))
             (str wrapper-var " has no docstring"))))))
+
+(deftest every-docstring-contains-core-docstring-verbatim-test
+  (testing "core's docstring text is reproduced verbatim and complete"
+    (doseq [wrapper-var (public-vars)]
+      (let [core-sym (symbol "clojure.core" (name (symbol wrapper-var)))
+            core-doc (:doc (meta (resolve core-sym)))
+            docstring (:doc (meta wrapper-var))]
+        (testing (str wrapper-var)
+          (is (string? core-doc) (str core-sym " has no docstring"))
+          (is (string/includes? docstring core-doc)
+              (str wrapper-var " does not contain " core-sym "'s docstring"))
+          (is (string/ends-with? docstring core-doc)
+              (str wrapper-var " does not end with " core-sym "'s docstring")))))))
 
 (deftest every-public-var-has-arglists-test
   (doseq [wrapper-var (public-vars)]

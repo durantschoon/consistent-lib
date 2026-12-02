@@ -8,12 +8,15 @@
 ;; own, and its docstring and :arglists are derived rather than transcribed, so
 ;; they cannot drift away from the var being wrapped.
 
-(ns consistent-lib.impl
-  "Macro support for defining coll-first wrappers over clojure.core.
+(ns ^:no-doc consistent-lib.impl
+  "INTERNAL. Macro support for defining coll-first wrappers over clojure.core.
 
-  Consumers of the library never need this namespace; it exists so that
-  `consistent-lib.core` can declare wrappers as data (name + argument
-  permutation) instead of hand-writing delegation, docstrings and :arglists.")
+  This namespace is an implementation detail of consistent-lib. It is not part
+  of the public API: `defwrapper` and everything else here may change or
+  disappear in any release, and none of it is covered by the library's
+  append-only promise. It exists only so that `consistent-lib.core` can declare
+  wrappers as data (name + argument permutation) instead of hand-writing
+  delegation, docstrings and :arglists. Consumers should never require it.")
 
 (defn- core-var
   "Resolves the clojure.core var named by `core-sym`.
@@ -29,32 +32,45 @@
                         {:core-sym core-sym})))))
 
 (defn- coll-first-note
-  "The one-line note appended to every derived docstring."
+  "The one-line note that opens every derived docstring."
   [core-sym]
   (str "consistent-lib: coll-first wrapper for clojure.core/" (name core-sym)
        " — same behavior, collection first (see :arglists above)."))
 
 (defn- transducer-note
-  "The sentence appended to the docstring of a wrapper whose core counterpart
+  "The sentence added to the opening note of a wrapper whose core counterpart
   has a transducer arity. Transducer arities are out of scope for 0.1.0;
   the note points users at clojure.core."
   [core-sym]
   (str "Transducer arity not provided; use clojure.core/" (name core-sym)
        " directly."))
 
+(defn- core-doc-lead-in
+  "The paragraph that introduces the verbatim core docstring of a wrapper whose
+  core counterpart has a transducer arity. It warns, before the reader meets
+  core's own text, that the transducer arity core describes is absent here."
+  [core-sym]
+  (str "clojure.core/" (name core-sym) "'s own docstring follows; any"
+       " transducer arity it describes is not provided here."))
+
 (defn- derived-docstring
   "Builds a wrapper docstring from the wrapped core var's own docstring.
 
-  The core text is reproduced verbatim so the wrapper never documents behavior
-  the core fn does not have; the coll-first note (plus, when
-  `omits-transducer?`, the transducer note) is the only addition."
+  The consistent-lib notes come FIRST: the coll-first note, plus, when
+  `omits-transducer?`, the transducer note. When `omits-transducer?`, a short
+  lead-in paragraph follows, so the reader learns that the transducer arity is
+  absent before reading core's text. Core's docstring then follows verbatim and
+  complete, so the wrapper never documents behavior the core fn does not have;
+  the notes and the lead-in are the only additions."
   [core-sym omits-transducer?]
   (let [core-doc (:doc (meta (core-var core-sym)))
         notes (cond-> (coll-first-note core-sym)
-                omits-transducer? (str " " (transducer-note core-sym)))]
-    (if core-doc
-      (str core-doc "\n\n  " notes)
-      notes)))
+                omits-transducer? (str " " (transducer-note core-sym)))
+        paragraphs (cond-> [notes]
+                     (and core-doc omits-transducer?)
+                     (conj (core-doc-lead-in core-sym))
+                     core-doc (conj core-doc))]
+    (apply str (interpose "\n\n  " paragraphs))))
 
 (defn- rest-arg?
   "True if `sym` is the variadic marker in a parameter vector."
@@ -203,15 +219,17 @@
   `^:omit-transducer-arity`; the docstring then says so and points at
   clojure.core. Both rules are checked at macroexpansion time.
 
-  The generated var carries a docstring derived from the wrapped var's own
-  docstring plus a coll-first note, and literal :arglists describing the
-  wrapper's own argument order. The `:omit-transducer-arity` tag is consumed
-  by the macro and does not appear on the var.
+  The generated var carries a docstring that opens with a coll-first note
+  and then reproduces the wrapped var's own docstring verbatim, and literal
+  :arglists describing the wrapper's own argument order. The
+  `:omit-transducer-arity` tag is consumed by the macro and does not appear on
+  the var.
 
   Expanding for ClojureScript, the wrapper delegates to cljs.core instead of
   clojure.core. The docstring and the arity check still come from the
-  clojure.core var, which this macro can read on the JVM; the cljs audit
-  found every wrapped fn's arities identical in cljs.core.
+  clojure.core var, which this macro can read on the JVM; an audit of every
+  wrapped fn, including mapv, filterv, sort, reductions and run!, found its
+  arities identical in cljs.core.
 
       (defwrapper partition
         [[coll n]          [n coll]]

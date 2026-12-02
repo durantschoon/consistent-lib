@@ -29,12 +29,14 @@ First release, published as `io.github.durantschoon/consistent-lib`.
 - Every non-transducer arity of each wrapped function is covered. Multi-collection
   functions take the first collection, then the function, then the other
   collections: `(map coll f c2 c3 & colls)`, `(mapcat coll f & colls)`.
-- Each wrapper's docstring is the `clojure.core` docstring plus a note, and its
-  `:arglists` show the collection-first order.
+- Each wrapper's docstring opens with a consistent-lib note and then gives the
+  `clojure.core` docstring verbatim; its `:arglists` show the collection-first
+  order.
 - ClojureScript support: `consistent-lib.core` is `.cljc` and delegates to
   `cljs.core` in ClojureScript.
-- A clj-kondo config in the jar (`clj-kondo.exports`), with a hook that gives
-  consumers arity checking on wrapper calls.
+- A clj-kondo config in the jar
+  (`clj-kondo.exports/io.github.durantschoon/consistent-lib`), with a hook that
+  gives consumers arity checking on wrapper calls.
 
 ### Not included
 
