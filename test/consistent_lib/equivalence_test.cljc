@@ -172,61 +172,61 @@
                  step gen-positive-count
                  pad gen-coll
                  arity (gen/elements [2 3 4])]
-    (case arity
-      2 (equivalent? #(c/partition coll n) #(partition n coll))
-      3 (equivalent? #(c/partition coll n step) #(partition n step coll))
-      4 (equivalent? #(c/partition coll n step pad)
-                     #(partition n step pad coll)))))
+                (case arity
+                  2 (equivalent? #(c/partition coll n) #(partition n coll))
+                  3 (equivalent? #(c/partition coll n step) #(partition n step coll))
+                  4 (equivalent? #(c/partition coll n step pad)
+                                 #(partition n step pad coll)))))
 
 (defspec partition-all-equivalence num-trials
   (prop/for-all [coll gen-coll
                  n gen-positive-count
                  step gen-positive-count
                  arity (gen/elements [2 3])]
-    (case arity
-      2 (equivalent? #(c/partition-all coll n) #(partition-all n coll))
-      3 (equivalent? #(c/partition-all coll n step)
-                     #(partition-all n step coll)))))
+                (case arity
+                  2 (equivalent? #(c/partition-all coll n) #(partition-all n coll))
+                  3 (equivalent? #(c/partition-all coll n step)
+                                 #(partition-all n step coll)))))
 
 (defspec partition-by-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f gen-unary-fn]
-    (equivalent? #(c/partition-by coll f) #(partition-by f coll))))
+                (equivalent? #(c/partition-by coll f) #(partition-by f coll))))
 
 (defspec take-equivalence num-trials
   (prop/for-all [coll gen-coll
                  n gen-count]
-    (equivalent? #(c/take coll n) #(take n coll))))
+                (equivalent? #(c/take coll n) #(take n coll))))
 
 (defspec drop-equivalence num-trials
   (prop/for-all [coll gen-coll
                  n gen-count]
-    (equivalent? #(c/drop coll n) #(drop n coll))))
+                (equivalent? #(c/drop coll n) #(drop n coll))))
 
 (defspec take-nth-equivalence num-trials
   (prop/for-all [coll gen-coll
                  n gen-positive-count]
-    (equivalent? #(c/take-nth coll n) #(take-nth n coll))))
+                (equivalent? #(c/take-nth coll n) #(take-nth n coll))))
 
 (defspec take-while-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/take-while coll pred) #(take-while pred coll))))
+                (equivalent? #(c/take-while coll pred) #(take-while pred coll))))
 
 (defspec drop-while-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/drop-while coll pred) #(drop-while pred coll))))
+                (equivalent? #(c/drop-while coll pred) #(drop-while pred coll))))
 
 (defspec split-at-equivalence num-trials
   (prop/for-all [coll gen-coll
                  idx gen-count]
-    (equivalent? #(c/split-at coll idx) #(split-at idx coll))))
+                (equivalent? #(c/split-at coll idx) #(split-at idx coll))))
 
 (defspec split-with-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/split-with coll pred) #(split-with pred coll))))
+                (equivalent? #(c/split-with coll pred) #(split-with pred coll))))
 
 (def ^:private gen-group-by-input
   "A [coll f] pair for group-by: int collections and sets with an int fn, or a
@@ -238,40 +238,40 @@
 
 (defspec group-by-equivalence num-trials
   (prop/for-all [[coll f] gen-group-by-input]
-    (equivalent? #(c/group-by coll f) #(group-by f coll))))
+                (equivalent? #(c/group-by coll f) #(group-by f coll))))
 
 (defspec interleave-equivalence num-trials
   (prop/for-all [colls gen-extra-colls]
-    (let [[c1 c2 c3] colls]
-      (case (count colls)
-        0 (equivalent? #(c/interleave) #(interleave))
-        1 (equivalent? #(c/interleave c1) #(interleave c1))
-        2 (equivalent? #(c/interleave c1 c2) #(interleave c1 c2))
-        3 (equivalent? #(c/interleave c1 c2 c3) #(interleave c1 c2 c3))))))
+                (let [[c1 c2 c3] colls]
+                  (case (count colls)
+                    0 (equivalent? #(c/interleave) #(interleave))
+                    1 (equivalent? #(c/interleave c1) #(interleave c1))
+                    2 (equivalent? #(c/interleave c1 c2) #(interleave c1 c2))
+                    3 (equivalent? #(c/interleave c1 c2 c3) #(interleave c1 c2 c3))))))
 
 (defspec interpose-equivalence num-trials
   (prop/for-all [coll gen-coll
                  separator (gen/one-of [gen-elem (gen/return :sep)])]
-    (equivalent? #(c/interpose coll separator) #(interpose separator coll))))
+                (equivalent? #(c/interpose coll separator) #(interpose separator coll))))
 
 (defspec concat-equivalence num-trials
   (prop/for-all [colls gen-extra-colls]
-    (let [[c1 c2 c3] colls]
-      (case (count colls)
-        0 (equivalent? #(c/concat) #(concat))
-        1 (equivalent? #(c/concat c1) #(concat c1))
-        2 (equivalent? #(c/concat c1 c2) #(concat c1 c2))
-        3 (equivalent? #(c/concat c1 c2 c3) #(concat c1 c2 c3))))))
+                (let [[c1 c2 c3] colls]
+                  (case (count colls)
+                    0 (equivalent? #(c/concat) #(concat))
+                    1 (equivalent? #(c/concat c1) #(concat c1))
+                    2 (equivalent? #(c/concat c1 c2) #(concat c1 c2))
+                    3 (equivalent? #(c/concat c1 c2 c3) #(concat c1 c2 c3))))))
 
 (defspec some-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred (gen/one-of [gen-pred (gen/return identity)])]
-    (equivalent? #(c/some coll pred) #(some pred coll))))
+                (equivalent? #(c/some coll pred) #(some pred coll))))
 
 (defspec remove-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/remove coll pred) #(remove pred coll))))
+                (equivalent? #(c/remove coll pred) #(remove pred coll))))
 
 (def ^:private gen-subvec-input
   "A [v start end] triple with 0 <= start <= end <= (count v)."
@@ -283,80 +283,80 @@
 (defspec subvec-equivalence num-trials
   (prop/for-all [[v start end] gen-subvec-input
                  arity (gen/elements [2 3])]
-    (case arity
-      2 (equivalent? #(c/subvec v start) #(subvec v start))
-      3 (equivalent? #(c/subvec v start end) #(subvec v start end)))))
+                (case arity
+                  2 (equivalent? #(c/subvec v start) #(subvec v start))
+                  3 (equivalent? #(c/subvec v start end) #(subvec v start end)))))
 
 (defspec reduce-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f gen-reduce-fn
                  init gen-elem
                  arity (gen/elements [2 3])]
-    (case arity
-      2 (equivalent? #(c/reduce coll f) #(reduce f coll))
-      3 (equivalent? #(c/reduce coll f init) #(reduce f init coll)))))
+                (case arity
+                  2 (equivalent? #(c/reduce coll f) #(reduce f coll))
+                  3 (equivalent? #(c/reduce coll f init) #(reduce f init coll)))))
 
 (defspec map-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f gen-variadic-fn
                  extras (gen/vector gen-coll 0 4)]
-    (let [[c2 c3 c4 c5] extras]
-      (case (count extras)
-        0 (equivalent? #(c/map coll f) #(map f coll))
-        1 (equivalent? #(c/map coll f c2) #(map f coll c2))
-        2 (equivalent? #(c/map coll f c2 c3) #(map f coll c2 c3))
-        3 (equivalent? #(c/map coll f c2 c3 c4) #(map f coll c2 c3 c4))
-        4 (equivalent? #(c/map coll f c2 c3 c4 c5)
-                       #(map f coll c2 c3 c4 c5))))))
+                (let [[c2 c3 c4 c5] extras]
+                  (case (count extras)
+                    0 (equivalent? #(c/map coll f) #(map f coll))
+                    1 (equivalent? #(c/map coll f c2) #(map f coll c2))
+                    2 (equivalent? #(c/map coll f c2 c3) #(map f coll c2 c3))
+                    3 (equivalent? #(c/map coll f c2 c3 c4) #(map f coll c2 c3 c4))
+                    4 (equivalent? #(c/map coll f c2 c3 c4 c5)
+                                   #(map f coll c2 c3 c4 c5))))))
 
 (defspec filter-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/filter coll pred) #(filter pred coll))))
+                (equivalent? #(c/filter coll pred) #(filter pred coll))))
 
 (defspec mapcat-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f gen-mapcat-fn
                  extras (gen/vector gen-coll 0 4)]
-    (let [[c2 c3 c4 c5] extras]
-      (case (count extras)
-        0 (equivalent? #(c/mapcat coll f) #(mapcat f coll))
-        1 (equivalent? #(c/mapcat coll f c2) #(mapcat f coll c2))
-        2 (equivalent? #(c/mapcat coll f c2 c3) #(mapcat f coll c2 c3))
-        3 (equivalent? #(c/mapcat coll f c2 c3 c4)
-                       #(mapcat f coll c2 c3 c4))
-        4 (equivalent? #(c/mapcat coll f c2 c3 c4 c5)
-                       #(mapcat f coll c2 c3 c4 c5))))))
+                (let [[c2 c3 c4 c5] extras]
+                  (case (count extras)
+                    0 (equivalent? #(c/mapcat coll f) #(mapcat f coll))
+                    1 (equivalent? #(c/mapcat coll f c2) #(mapcat f coll c2))
+                    2 (equivalent? #(c/mapcat coll f c2 c3) #(mapcat f coll c2 c3))
+                    3 (equivalent? #(c/mapcat coll f c2 c3 c4)
+                                   #(mapcat f coll c2 c3 c4))
+                    4 (equivalent? #(c/mapcat coll f c2 c3 c4 c5)
+                                   #(mapcat f coll c2 c3 c4 c5))))))
 
 (defspec keep-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f (gen/elements [odd-or-nil #{0 1 2} identity inc odd?])]
-    (equivalent? #(c/keep coll f) #(keep f coll))))
+                (equivalent? #(c/keep coll f) #(keep f coll))))
 
 (defspec map-indexed-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f gen-indexed-fn]
-    (equivalent? #(c/map-indexed coll f) #(map-indexed f coll))))
+                (equivalent? #(c/map-indexed coll f) #(map-indexed f coll))))
 
 (defspec keep-indexed-equivalence num-trials
   (prop/for-all [coll gen-coll
                  f gen-indexed-fn]
-    (equivalent? #(c/keep-indexed coll f) #(keep-indexed f coll))))
+                (equivalent? #(c/keep-indexed coll f) #(keep-indexed f coll))))
 
 (defspec every?-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/every? coll pred) #(every? pred coll))))
+                (equivalent? #(c/every? coll pred) #(every? pred coll))))
 
 (defspec not-every?-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/not-every? coll pred) #(not-every? pred coll))))
+                (equivalent? #(c/not-every? coll pred) #(not-every? pred coll))))
 
 (defspec not-any?-equivalence num-trials
   (prop/for-all [coll gen-coll
                  pred gen-pred]
-    (equivalent? #(c/not-any? coll pred) #(not-any? pred coll))))
+                (equivalent? #(c/not-any? coll pred) #(not-any? pred coll))))
 
 (defspec sort-by-equivalence num-trials
   (prop/for-all [coll gen-coll
@@ -365,29 +365,29 @@
                  numeric-keyfn (gen/elements [identity - inc mod3])
                  comparator (gen/elements [compare < > reverse-compare])
                  arity (gen/elements [2 3])]
-    (case arity
-      2 (equivalent? #(c/sort-by coll keyfn) #(sort-by keyfn coll))
-      3 (equivalent? #(c/sort-by coll numeric-keyfn comparator)
-                     #(sort-by numeric-keyfn comparator coll)))))
+                (case arity
+                  2 (equivalent? #(c/sort-by coll keyfn) #(sort-by keyfn coll))
+                  3 (equivalent? #(c/sort-by coll numeric-keyfn comparator)
+                                 #(sort-by numeric-keyfn comparator coll)))))
 
 (defspec take-last-equivalence num-trials
   (prop/for-all [coll gen-coll
                  n gen-count]
-    (equivalent? #(c/take-last coll n) #(take-last n coll))))
+                (equivalent? #(c/take-last coll n) #(take-last n coll))))
 
 (defspec drop-last-equivalence num-trials
   (prop/for-all [coll gen-coll
                  n gen-count
                  arity (gen/elements [1 2])]
-    (case arity
-      1 (equivalent? #(c/drop-last coll) #(drop-last coll))
-      2 (equivalent? #(c/drop-last coll n) #(drop-last n coll)))))
+                (case arity
+                  1 (equivalent? #(c/drop-last coll) #(drop-last coll))
+                  2 (equivalent? #(c/drop-last coll n) #(drop-last n coll)))))
 
 (defspec replace-equivalence num-trials
   (prop/for-all [coll gen-coll
                  ;; a map lookup table, or a vector (index -> replacement)
                  smap (gen/one-of [(gen/map gen-elem gen-elem) gen-vector])]
-    (equivalent? #(c/replace coll smap) #(replace smap coll))))
+                (equivalent? #(c/replace coll smap) #(replace smap coll))))
 
 (def ^:private gen-reduce-kv-input
   "A [coll f init] triple: an associative coll (map, vector, or nil) and a
@@ -401,7 +401,7 @@
 
 (defspec reduce-kv-equivalence num-trials
   (prop/for-all [[coll f init] gen-reduce-kv-input]
-    (equivalent? #(c/reduce-kv coll f init) #(reduce-kv f init coll))))
+                (equivalent? #(c/reduce-kv coll f init) #(reduce-kv f init coll))))
 
 ;; ---------------------------------------------------------------------------
 ;; Completeness: a property for every public var, and nothing else

@@ -1,9 +1,9 @@
-;; clj-kondo hook for consistent-lib.impl/defwrapper — EXPORTED copy.
+;; clj-kondo hook for consistent-lib.impl/defwrapper — the ONLY copy.
 ;;
 ;; This file ships in the jar under clj-kondo.exports/ so that consumers who
 ;; import the library's clj-kondo config get arity checking on wrapper calls.
-;; It is a verbatim copy of the repo's own .clj-kondo/hooks/consistent_lib/impl.clj;
-;; keep the two in sync when either changes.
+;; The repo lints itself with this same file: .clj-kondo/config.edn points at
+;; this export directory via :config-paths, so there is nothing to keep in sync.
 ;;
 ;; clj-kondo does not macroexpand, so without this hook every generated wrapper
 ;; is invisible to it: no var is registered, the parameter symbols look like
