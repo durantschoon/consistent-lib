@@ -6,6 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Transducer arities on the sixteen wrappers whose `clojure.core` function has
+  one: `partition-all`, `partition-by`, `take`, `drop`, `take-nth`, `take-while`,
+  `drop-while`, `interpose`, `remove`, `map`, `filter`, `mapcat`, `keep`,
+  `map-indexed`, `keep-indexed`, `replace`. `(c/map f)` returns the same
+  transducer as `(clojure.core/map f)`.
+- `sequence`: `(sequence coll)`, `(sequence coll xform)`,
+  `(sequence coll xform & colls)`.
+- `transduce`: `(transduce coll xform f)`, `(transduce coll xform f init)`.
+  With these, a transducer pipeline threads with `->`:
+  `(-> (range 10) (c/transduce (comp (c/map inc) (c/filter even?)) + 0))`
+  returns `30`.
+
+### Changed
+
+- Wrapper docstrings no longer carry the "Transducer arity not provided"
+  sentence or the paragraph introducing `clojure.core`'s docstring; a docstring
+  is now the coll-first note followed by `clojure.core`'s docstring verbatim.
+- `(c/map [1 2 3])` is now a legal call to the transducer arity (it returns a
+  transducer that uses the vector as its function) instead of an arity error.
+  clj-kondo, with the shipped config, no longer reports it; it still reports
+  wrong-arity calls such as `(c/partition [1 2 3])`.
+
+### Not included
+
+- `eduction` is still not wrapped: its transducers are variadic and come before
+  the collection (`(eduction xform* coll)`), and a wrapper, which can only
+  reorder arguments and passes a rest argument last, cannot express that.
+
 ## [0.1.0] - 2026-12-02
 
 First release, published as `io.github.durantschoon/consistent-lib`.

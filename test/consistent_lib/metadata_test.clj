@@ -1,5 +1,6 @@
 ;; Metadata fidelity rule: every public var carries a docstring and
-;; accurate :arglists. These tests are deliberately independent of HOW the
+;; accurate :arglists, and every arity that takes a collection takes it first
+;; (a one-parameter transducer arity takes no collection). These tests are deliberately independent of HOW the
 ;; wrappers are defined — they read the vars, not the source — so they keep
 ;; holding if the definition strategy ever changes again.
 
@@ -11,7 +12,7 @@
 (def ^:private expected-public-count
   "The current public surface of consistent-lib.core. Asserted so that
   adding or losing a wrapper is a deliberate, visible change."
-  34)
+  36)
 
 (defn- public-vars
   "The public vars of consistent-lib.core, in a stable (name) order."
@@ -52,9 +53,11 @@
             (str wrapper-var " has no :arglists"))))))
 
 (deftest every-public-var-is-coll-first-test
-  (testing "the primary collection is argument 1 of every arity"
+  (testing "every arity that takes a collection takes it as argument 1; a one-parameter arity is a transducer arity"
+    ;; The exact set of transducer arities is pinned by transducer_test.cljc's shape test.
     (doseq [wrapper-var (public-vars)
             arglist (:arglists (meta wrapper-var))]
       (testing (str wrapper-var " " arglist)
-        (is (contains? #{'coll '&} (first arglist))
+        (is (or (contains? #{'coll '&} (first arglist))
+                (= 1 (count arglist)))
             (str wrapper-var " does not take the collection first"))))))

@@ -54,38 +54,15 @@
   (str "consistent-lib: coll-first wrapper for clojure.core/" (name core-sym)
        " — same behavior, collection first (see :arglists above)."))
 
-(defn- transducer-note
-  "The sentence added to the opening note of a wrapper whose core counterpart
-  has a transducer arity. Transducer arities are out of scope for 0.1.0;
-  the note points users at clojure.core."
-  [core-sym]
-  (str "Transducer arity not provided; use clojure.core/" (name core-sym)
-       " directly."))
-
-(defn- core-doc-lead-in
-  "The paragraph that introduces the verbatim core docstring of a wrapper whose
-  core counterpart has a transducer arity. It warns, before the reader meets
-  core's own text, that the transducer arity core describes is absent here."
-  [core-sym]
-  (str "clojure.core/" (name core-sym) "'s own docstring follows; any"
-       " transducer arity it describes is not provided here."))
-
 (defn- derived-docstring
   "Builds a wrapper docstring from the wrapped core var's own docstring.
 
-  The consistent-lib notes come FIRST: the coll-first note, plus, when
-  `omits-transducer?`, the transducer note. When `omits-transducer?`, a short
-  lead-in paragraph follows, so the reader learns that the transducer arity is
-  absent before reading core's text. Core's docstring then follows verbatim and
-  complete, so the wrapper never documents behavior the core fn does not have;
-  the notes and the lead-in are the only additions."
-  [core-sym omits-transducer?]
+  The coll-first note comes FIRST; core's docstring then follows verbatim and
+  complete, so the wrapper never documents behavior the core fn does not have.
+  The note is the only addition."
+  [core-sym]
   (let [core-doc (:doc (meta (core-var core-sym)))
-        notes (cond-> (coll-first-note core-sym)
-                omits-transducer? (str " " (transducer-note core-sym)))
-        paragraphs (cond-> [notes]
-                     (and core-doc omits-transducer?)
-                     (conj (core-doc-lead-in core-sym))
+        paragraphs (cond-> [(coll-first-note core-sym)]
                      core-doc (conj core-doc))]
     (apply str (interpose "\n\n  " paragraphs))))
 
@@ -122,13 +99,6 @@
                     (= (count params) core-n))))
            wrapper-params))))
 
-(defn- transducer-arity?
-  "True if `core-params` has the shape of a transducer arity: exactly one fixed
-  parameter (the fn or count) and no collection."
-  [core-params]
-  (and (not (variadic-params? core-params))
-       (= 1 (count core-params))))
-
 (defn- variadic-arity-covered-by-extension?
   "True if the variadic core parameter vector `core-params` (n fixed params) is
   covered by a variadic wrapper arity with exactly n+1 fixed params.
@@ -137,58 +107,46 @@
   core `([f] [f & colls])`, wrapper `[coll f & colls]`).
   It is sound only because a call to the core variadic arity with zero rest
   args is a call with exactly n args, so the refinement additionally requires
-  that core has a fixed n-param arity which is itself covered by the wrapper,
-  or is the declared (omitted) transducer arity. Every call the core variadic
-  arity accepts is then either that fixed arity or has at least n+1 args, which
-  the wrapper's variadic arity accepts. Fixed core arities are never affected."
-  [wrapper-params core-arglists omits-transducer? core-params]
+  that core has a fixed n-param arity which is itself covered by the wrapper
+  (for `mapcat`, the wrapper's `[f]`). Every call the core variadic arity
+  accepts is then either that fixed arity or has at least n+1 args, which the
+  wrapper's variadic arity accepts. Fixed core arities are never affected."
+  [wrapper-params core-arglists core-params]
   (let [core-n (fixed-param-count core-params)
-        fixed-sibling-accounted-for?
+        fixed-sibling-covered?
         (fn [sibling-params]
           (and (not (variadic-params? sibling-params))
                (= core-n (count sibling-params))
-               (or (arity-covered? wrapper-params sibling-params)
-                   (and omits-transducer?
-                        (transducer-arity? sibling-params)))))]
+               (arity-covered? wrapper-params sibling-params)))]
     (boolean
      (and (variadic-params? core-params)
           (some #(and (variadic-params? %)
                       (= (inc core-n) (fixed-param-count %)))
                 wrapper-params)
-          (some fixed-sibling-accounted-for? core-arglists)))))
+          (some fixed-sibling-covered? core-arglists)))))
 
 (defn- validate-arity-coverage!
-  "Asserts that the wrapper covers every arity of its core counterpart except,
-  when `omits-transducer?` is declared, a single transducer arity.
+  "Asserts that the wrapper covers every arity of its core counterpart,
+  transducer arities included.
 
-  This keeps the arity audit (every non-transducer clojure.core arity is
-  wrapped) true by construction: a wrapper cannot silently
-  drop a documented clojure.core arity, and the transducer note cannot be
-  claimed for a fn that has no transducer arity (or withheld from one that
-  does). A variadic core arity may also be covered under the narrow rule of
+  This keeps the arity audit (every clojure.core arity is wrapped) true by
+  construction: a wrapper cannot silently drop a documented clojure.core
+  arity. A variadic core arity may also be covered under the narrow rule of
   `variadic-arity-covered-by-extension?`."
-  [wrapper-name core-sym wrapper-params omits-transducer?]
+  [wrapper-name core-sym wrapper-params]
   (let [core-arglists (:arglists (meta (core-var core-sym)))
         covered? (fn [core-params]
                    (or (arity-covered? wrapper-params core-params)
                        (variadic-arity-covered-by-extension?
-                        wrapper-params core-arglists omits-transducer?
-                        core-params)))
-        uncovered (remove covered? core-arglists)
-        expected (if omits-transducer?
-                   (and (= 1 (count uncovered))
-                        (transducer-arity? (first uncovered)))
-                   (empty? uncovered))]
-    (when-not expected
+                        wrapper-params core-arglists core-params)))
+        uncovered (remove covered? core-arglists)]
+    (when (seq uncovered)
       (throw (ex-info (str "defwrapper " wrapper-name
                            ": wrapper arities must cover every clojure.core/"
-                           (name core-sym) " arity"
-                           (when omits-transducer?
-                             " except exactly one transducer arity"))
+                           (name core-sym) " arity")
                       {:wrapper wrapper-name
                        :core-arglists core-arglists
-                       :uncovered (vec uncovered)
-                       :omits-transducer? omits-transducer?})))))
+                       :uncovered (vec uncovered)})))))
 
 (defn- validate-permutation!
   "Asserts that `core-args` is a permutation of `params` and nothing else.
@@ -267,12 +225,10 @@
   `core-sym` defaults to `wrapper-name`, since a wrapper is named after the var
   it wraps; pass it explicitly only when the two differ.
 
-  The specs must cover every arity of the core fn. The one permitted gap is a
-  transducer arity, which must be declared by tagging the name with
-  `^:omit-transducer-arity`; the docstring then says so and points at
-  clojure.core. Both rules are checked at macroexpansion time, but only when
-  `*check-arities*` is true (this repo's :test and :cljs-test aliases); the
-  transducer tag still shapes the docstring either way.
+  The specs must cover every arity of the core fn, a transducer arity
+  included: core's one-argument transducer form is wrapped as an identity spec
+  such as `[[f] [f]]`. Coverage is checked at macroexpansion time, but only
+  when `*check-arities*` is true (this repo's :test and :cljs-test aliases).
 
   Always checked, whatever `*check-arities*` says: every `core-args` is a
   permutation of its `params` (each parameter passed exactly once, none
@@ -282,9 +238,7 @@
 
   The generated var carries a docstring that opens with a coll-first note
   and then reproduces the wrapped var's own docstring verbatim, and literal
-  :arglists describing the wrapper's own argument order. The
-  `:omit-transducer-arity` tag is consumed by the macro and does not appear on
-  the var.
+  :arglists describing the wrapper's own argument order.
 
   Expanding for ClojureScript, the wrapper delegates to cljs.core instead of
   clojure.core. The docstring and the arity check still come from the
@@ -297,7 +251,8 @@
         [[coll n step]     [n step coll]]
         [[coll n step pad] [n step pad coll]])
 
-      (defwrapper ^:omit-transducer-arity take
+      (defwrapper take
+        [[n]      [n]]
         [[coll n] [n coll]])"
   {:arglists '([wrapper-name arity-spec+]
                [wrapper-name core-sym arity-spec+])}
@@ -307,12 +262,11 @@
                                  [wrapper-name more])
         ;; The ClojureScript compiler sets :ns in &env; Clojure does not.
         cljs? (boolean (:ns &env))
-        omits-transducer? (boolean (:omit-transducer-arity (meta wrapper-name)))
         _ (doseq [[params core-args] arity-specs]
             (validate-permutation! wrapper-name params core-args))
         _ (when *check-arities*
             (validate-arity-coverage! wrapper-name core-sym
-                                      (map first arity-specs) omits-transducer?))
+                                      (map first arity-specs)))
         _ (validate-not-identity-only! wrapper-name arity-specs)
         arglists (apply list (map (comp vec first) arity-specs))
         bodies (map (fn [[params core-args]]
@@ -320,6 +274,6 @@
                             (delegation-form cljs? core-sym params core-args)))
                     arity-specs)]
     `(defn ~(with-meta wrapper-name
-              {:doc (derived-docstring core-sym omits-transducer?)
+              {:doc (derived-docstring core-sym)
                :arglists (list 'quote arglists)})
        ~@bodies)))

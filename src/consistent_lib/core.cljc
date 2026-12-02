@@ -6,12 +6,13 @@
 ;; the collection to the front. Docstrings and :arglists are derived from the
 ;; wrapped var, so they cannot drift away from what clojure.core actually does.
 ;;
-;; Every non-transducer arity of the core fn is wrapped (defwrapper enforces
-;; this at compile time when `consistent-lib.impl/*check-arities*` is on, which
-;; this repo's :test and :cljs-test aliases do). Transducer arities are out of
-;; scope for 0.1.0; a wrapper whose core fn has one is tagged
-;; ^:omit-transducer-arity, which adds a docstring sentence pointing users at
-;; clojure.core.
+;; Every arity of the core fn is wrapped (defwrapper enforces this at compile
+;; time when `consistent-lib.impl/*check-arities*` is on, which this repo's
+;; :test and :cljs-test aliases do). That includes transducer arities: where
+;; clojure.core has a one-argument transducer form such as `(map f)`, the
+;; wrapper has the same form, passed through unchanged, so `(c/map f)` returns
+;; the transducer `(clojure.core/map f)` returns. `sequence` and `transduce`
+;; are wrapped too, so a transducer pipeline threads coll-first with `->`.
 
 (ns consistent-lib.core
   "Coll-first wrappers for clojure.core sequence functions.
@@ -41,7 +42,8 @@
                             map filter mapcat keep map-indexed keep-indexed
                             every? not-every? not-any? sort-by take-last
                             drop-last replace reduce-kv
-                            mapv filterv sort reductions run!])
+                            mapv filterv sort reductions run!
+                            sequence transduce])
   ;; defwrapper is a JVM-side macro (impl.clj); ClojureScript must load it
   ;; with :require-macros.
   #?(:clj  (:require [consistent-lib.impl :refer [defwrapper]])
@@ -52,26 +54,33 @@
   [[coll n step]     [n step coll]]
   [[coll n step pad] [n step pad coll]])
 
-(defwrapper ^:omit-transducer-arity partition-all
+(defwrapper partition-all
+  [[n]           [n]]
   [[coll n]      [n coll]]
   [[coll n step] [n step coll]])
 
-(defwrapper ^:omit-transducer-arity partition-by
+(defwrapper partition-by
+  [[f]      [f]]
   [[coll f] [f coll]])
 
-(defwrapper ^:omit-transducer-arity take
+(defwrapper take
+  [[n]      [n]]
   [[coll n] [n coll]])
 
-(defwrapper ^:omit-transducer-arity drop
+(defwrapper drop
+  [[n]      [n]]
   [[coll n] [n coll]])
 
-(defwrapper ^:omit-transducer-arity take-nth
+(defwrapper take-nth
+  [[n]      [n]]
   [[coll n] [n coll]])
 
-(defwrapper ^:omit-transducer-arity take-while
+(defwrapper take-while
+  [[pred]      [pred]]
   [[coll pred] [pred coll]])
 
-(defwrapper ^:omit-transducer-arity drop-while
+(defwrapper drop-while
+  [[pred]      [pred]]
   [[coll pred] [pred coll]])
 
 (defwrapper split-at
@@ -83,13 +92,15 @@
 (defwrapper group-by
   [[coll f] [f coll]])
 
-(defwrapper ^:omit-transducer-arity interpose
+(defwrapper interpose
+  [[separator]      [separator]]
   [[coll separator] [separator coll]])
 
 (defwrapper some
   [[coll pred] [pred coll]])
 
-(defwrapper ^:omit-transducer-arity remove
+(defwrapper remove
+  [[pred]      [pred]]
   [[coll pred] [pred coll]])
 
 (defwrapper reduce
@@ -100,25 +111,31 @@
 ;; arities keep the first collection first and the fn second, with any further
 ;; collections after it: (map coll f c2 c3 & colls).
 
-(defwrapper ^:omit-transducer-arity map
+(defwrapper map
+  [[f]                     [f]]
   [[coll f]                [f coll]]
   [[coll f c2]             [f coll c2]]
   [[coll f c2 c3]          [f coll c2 c3]]
   [[coll f c2 c3 & colls]  [f coll c2 c3 colls]])
 
-(defwrapper ^:omit-transducer-arity filter
+(defwrapper filter
+  [[pred]      [pred]]
   [[coll pred] [pred coll]])
 
-(defwrapper ^:omit-transducer-arity mapcat
+(defwrapper mapcat
+  [[f]              [f]]
   [[coll f & colls] [f coll colls]])
 
-(defwrapper ^:omit-transducer-arity keep
+(defwrapper keep
+  [[f]      [f]]
   [[coll f] [f coll]])
 
-(defwrapper ^:omit-transducer-arity map-indexed
+(defwrapper map-indexed
+  [[f]      [f]]
   [[coll f] [f coll]])
 
-(defwrapper ^:omit-transducer-arity keep-indexed
+(defwrapper keep-indexed
+  [[f]      [f]]
   [[coll f] [f coll]])
 
 (defwrapper every?
@@ -141,7 +158,8 @@
   [[coll]   [coll]]
   [[coll n] [n coll]])
 
-(defwrapper ^:omit-transducer-arity replace
+(defwrapper replace
+  [[smap]      [smap]]
   [[coll smap] [smap coll]])
 
 (defwrapper reduce-kv
@@ -171,6 +189,23 @@
 
 (defwrapper run!
   [[coll proc] [proc coll]])
+
+;; ---------------------------------------------------------------------------
+;; The fns that apply transducers, coll-first: the collection, then the
+;; transducer, then (for transduce) the reducing fn and init. With these and
+;; the transducer arities above, a whole pipeline threads with `->`:
+;; (-> coll (sequence (comp (map f) (filter pred)))).
+;; (eduction is not wrapped: its transducers are variadic and come BEFORE the
+;; collection, which an argument permutation cannot express.)
+
+(defwrapper sequence
+  [[coll]               [coll]]
+  [[coll xform]         [xform coll]]
+  [[coll xform & colls] [xform coll colls]])
+
+(defwrapper transduce
+  [[coll xform f]      [xform f coll]]
+  [[coll xform f init] [xform f init coll]])
 
 ;; Example usage
 (comment

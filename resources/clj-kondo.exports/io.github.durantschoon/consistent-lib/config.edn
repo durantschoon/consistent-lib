@@ -26,7 +26,7 @@
 ;; same hook the library lints itself with) rewrites each defwrapper form into
 ;; the defn it expands to. Each wrapper is therefore registered as a var of
 ;; consistent-lib.core WITH its arities, so a wrong-arity call such as
-;; (c/map [1 2 3]) is reported in consumer code. The hook suppresses no warning.
+;; (c/partition [1 2 3]) is reported in consumer code. The hook suppresses no warning.
 ;;
 ;; Consumers who alias the namespace, (:require [consistent-lib.core :as c]), or
 ;; :refer specific names get no shadowing warnings with or without this config.

@@ -181,9 +181,15 @@ src/demo/core.clj:4:32: error: Expected: natural integer, received: vector.
 src/demo/core.clj:5:28: error: Expected: seqable collection, received: function.
 ```
 
+A one-argument call such as `(c/map [1 2 3])` is a legal transducer call, so
+neither the compiler nor clj-kondo reports it. The mistake surfaces only when the
+transducer is applied, with the same error `clojure.core`'s own `(map [1 2 3])`
+gives: `(into [] (c/map [1 2 3]) [1 2 3])` throws `IndexOutOfBoundsException`,
+because the vector is called as the mapping function.
+
 ## Available functions
 
-All 34 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
+All 36 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
 of the same name. Each var's docstring is the `clojure.core` docstring plus a note,
 and its `:arglists` show the wrapper's own (collection-first) argument order.
 
@@ -233,11 +239,37 @@ Predicates:
 - `(some coll pred)`
 - `(every? coll pred)`, `(not-every? coll pred)`, `(not-any? coll pred)`
 
+### Transducers
+
+Where `clojure.core` has a one-argument transducer arity, the wrapper has it too,
+passed through unchanged: `(c/map f)` returns the same transducer as
+`(clojure.core/map f)`. These sixteen have one: `(partition-all n)`,
+`(partition-by f)`, `(take n)`, `(drop n)`, `(take-nth n)`, `(take-while pred)`,
+`(drop-while pred)`, `(interpose separator)`, `(remove pred)`, `(map f)`,
+`(filter pred)`, `(mapcat f)`, `(keep f)`, `(map-indexed f)`, `(keep-indexed f)`,
+`(replace smap)`.
+
+The functions that apply transducers are wrapped collection-first:
+
+- `(sequence coll)`, `(sequence coll xform)`, `(sequence coll xform & colls)`
+- `(transduce coll xform f)`, `(transduce coll xform f init)`
+
+So a whole transducer pipeline threads with `->`:
+
+```clojure
+;; Instead of (sequence (comp (map inc) (filter even?) (take 3)) (range 10))
+(-> (range 10)
+    (c/sequence (comp (c/map inc) (c/filter even?) (c/take 3))))
+;; => (2 4 6)
+
+;; Instead of (transduce (comp (map inc) (filter even?)) + 0 (range 10))
+(-> (range 10)
+    (c/transduce (comp (c/map inc) (c/filter even?)) + 0))
+;; => 30
+```
+
 ### What is not wrapped
 
-- **Transducer arities.** `(c/map f)` and friends do not exist. Wrappers whose core
-  function has a transducer arity say so in their docstring; use
-  `clojure.core/map` etc. directly for transducers.
 - **Deliberate exclusions.** These functions have no wrapper:
   - `pmap`: JVM only (`cljs.core` has no `pmap`), so a `.cljc` wrapper would have
     nothing to delegate to in ClojureScript.
@@ -247,8 +279,10 @@ Predicates:
     cannot be checked against `clojure.core`'s.
   - `partitionv`, `partitionv-all`, `splitv-at`: added in Clojure 1.12, newer
     than the declared 1.10.3 floor.
-  - `transduce`, `sequence`, `eduction`: they exist to apply transducers, which
-    are out of scope (see above).
+  - `eduction`: its transducers are variadic and come before the collection
+    (`(eduction xform* coll)`). A wrapper can only reorder arguments, and a
+    variadic wrapper passes its rest argument last, so `(eduction coll & xforms)`
+    cannot be expressed as a reordering of core's arguments.
   - `into`, `zipmap`, `merge-with`, `cons`, `tree-seq`, `into-array`: which
     argument is the primary collection is ambiguous (`into`'s `to` or `from`,
     `zipmap`'s keys or vals, and so on), so the library does not guess.
@@ -297,7 +331,7 @@ clj-kondo --lint src test   # your own code: this is where findings appear
 The two `--dependencies` passes only prepare clj-kondo and print nothing. When you
 then lint your own sources, the imported hook teaches clj-kondo what each wrapper is,
 so a misspelled `c/mapp` is reported as an unresolved var and a wrong-arity call such
-as `(c/map [1 2 3])` is reported as an arity error. Lein users substitute `lein classpath` for
+as `(c/partition [1 2 3])` is reported as an arity error. Lein users substitute `lein classpath` for
 `clojure -Spath`.
 
 ## Development

@@ -426,6 +426,69 @@
                 (= (run!-outcome #(c/run! coll %) f stop-on-zero?)
                    (run!-outcome #(run! % coll) f stop-on-zero?))))
 
+;; sequence, transduce
+
+(def ^:private xf-inc
+  "A mapping transducer."
+  (map inc))
+
+(def ^:private xf-odd
+  "A filtering transducer."
+  (filter odd?))
+
+(def ^:private xf-take-3
+  "A stateful transducer that terminates early."
+  (take 3))
+
+(def ^:private xf-dedupe
+  "A stateful transducer without early termination."
+  (dedupe))
+
+(def ^:private xf-pipeline
+  "A composed transducer: map, filter, then take."
+  (comp (map inc) (filter even?) (take 3)))
+
+(def ^:private xf-vector
+  "A mapping transducer that accepts several inputs per step, for the
+  multi-collection arity of sequence."
+  (map vector))
+
+(def ^:private xf-plus
+  "A mapping transducer that accepts several inputs per step."
+  (map +))
+
+(def ^:private gen-xform
+  "Transducers drawn from a fixed pool of named ones."
+  (gen/elements [xf-inc xf-odd xf-take-3 xf-dedupe xf-pipeline
+                 xf-vector xf-plus]))
+
+(def ^:private gen-transduce-fn
+  "Reducing fns with a 0-arity (init), 1-arity (completion) and 2-arity
+  (step), so transduce can call all three."
+  (gen/elements [+ * conj vector str]))
+
+(defspec sequence-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 xform gen-xform
+                 extras (gen/vector gen-coll 1 3)
+                 arity (gen/elements [1 2 3])]
+                (case arity
+                  1 (equivalent? #(c/sequence coll) #(sequence coll))
+                  2 (equivalent? #(c/sequence coll xform) #(sequence xform coll))
+                  3 (equivalent? #(apply c/sequence coll xform extras)
+                                 #(apply sequence xform coll extras)))))
+
+(defspec transduce-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 xform gen-xform
+                 f gen-transduce-fn
+                 init (gen/one-of [gen-elem (gen/return [])])
+                 arity (gen/elements [3 4])]
+                (case arity
+                  3 (equivalent? #(c/transduce coll xform f) #(transduce xform f coll))
+                  4 (equivalent? #(c/transduce coll xform f init)
+                                 #(transduce xform f init coll)))))
+
 ;; ---------------------------------------------------------------------------
 ;; Completeness: a property for every public var, and nothing else
 
