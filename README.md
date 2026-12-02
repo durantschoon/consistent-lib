@@ -139,6 +139,21 @@ More pipelines:
 ;; => {\a 2, \b 2, \c 1}
 ```
 
+`partial` still works inside a pipeline, on the function you pass to a wrapper:
+
+```clojure
+(-> (range 10)
+    (c/partition 2)
+    (c/map (partial apply +))  ; curried: same as #(apply + %)
+    (c/partition-all 3))
+;; => ((1 5 9) (13 17))
+```
+
+What does not work is `partial` on a wrapper itself: `(partial c/partition 2)` binds
+`2` to the collection slot, because the collection comes first. To reuse a whole
+pipeline as a function, wrap the thread instead:
+`#(-> % (c/partition 2) (c/map (partial apply +)) (c/partition-all 3))`.
+
 ### Mistakes and error messages
 
 Calling a wrapper with `clojure.core`'s argument order does not produce a helpful
