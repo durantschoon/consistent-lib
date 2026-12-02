@@ -20,3 +20,7 @@ pom.xml.asc
 # settings next to it stay tracked.
 .claude/worktrees/
 logs/
+
+# Local secrets (e.g. Clojars deploy credentials); never commit.
+.env
+.env.*
