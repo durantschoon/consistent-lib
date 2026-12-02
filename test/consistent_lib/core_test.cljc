@@ -223,6 +223,44 @@
                          [[coll n] [n]])))
                 "must be a permutation of the parameters")))))))
 
+;; The permutation check compares multisets, not sets, so a spec that
+;; passes an argument twice, or declares a parameter twice, fails to expand.
+
+#?(:clj
+   (deftest defwrapper-duplicated-arguments-rejected-test
+     (doseq [check? [true false]]
+       (binding [impl/*check-arities* check?]
+         (testing (str "a delegation that passes a fixed param twice fails to expand, *check-arities* " check?)
+           (is (string/includes?
+                (str (expansion-error-message
+                      '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
+                         [[coll n] [n coll coll]])))
+                "must be a permutation of the parameters")))
+         (testing (str "a delegation that passes a rest param twice fails to expand, *check-arities* " check?)
+           (is (string/includes?
+                (str (expansion-error-message
+                      '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
+                         [[coll f & colls] [f coll colls colls]])))
+                "must be a permutation of the parameters")))
+         (testing (str "a param vector that declares a param twice fails to expand, *check-arities* " check?)
+           (is (string/includes?
+                (str (expansion-error-message
+                      '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
+                         [[coll coll] [coll coll]])))
+                "must be a permutation of the parameters")))
+         (testing (str "valid specs, including a variadic one, still expand, *check-arities* " check?)
+           (is (nil? (expansion-error-message
+                      '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
+                         [[coll n] [n coll]]))))
+           (is (nil? (expansion-error-message
+                      '(consistent-lib.impl/defwrapper partition
+                         [[coll n] [n coll]]
+                         [[coll n step] [n step coll]]
+                         [[coll n step pad] [n step pad coll]]))))
+           (is (nil? (expansion-error-message
+                      '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
+                         [[coll f & colls] [f coll colls]])))))))))
+
 #?(:clj
    (deftest defwrapper-identity-only-rejected-test
      (doseq [check? [true false]]

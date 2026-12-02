@@ -192,13 +192,19 @@
 (defn- validate-permutation!
   "Asserts that `core-args` is a permutation of `params` and nothing else.
 
+  The `&` marker is dropped from `params` first; a rest parameter `& colls` is
+  represented in `core-args` by `colls`. The check is multiset equality: every
+  declared parameter must appear in `core-args` exactly once, `core-args` must
+  contain nothing else, and `params` must not declare any parameter twice.
+
   This enforces that argument order is the only difference: if a spec tried to drop an argument,
-  invent one, or pass a computed value through, the sets would differ and the
-  wrapper would fail to compile."
+  invent one, pass one twice, or pass a computed value through, the multisets
+  would differ and the wrapper would fail to compile."
   [wrapper-name params core-args]
-  (let [declared (set (remove rest-arg? params))
-        passed (set core-args)]
-    (when-not (= declared passed)
+  (let [declared (frequencies (remove rest-arg? params))
+        passed (frequencies core-args)]
+    (when-not (and (= declared passed)
+                   (every? #{1} (vals declared)))
       (throw (ex-info (str "defwrapper " wrapper-name
                            ": delegation args must be a permutation of the "
                            "parameters (argument order is the only permitted "
@@ -267,7 +273,8 @@
   transducer tag still shapes the docstring either way.
 
   Always checked, whatever `*check-arities*` says: every `core-args` is a
-  permutation of its `params`, and at least one arity spec actually reorders
+  permutation of its `params` (each parameter passed exactly once, none
+  declared twice), and at least one arity spec actually reorders
   its arguments, since a wrapper is only for fns whose clojure.core
   counterpart does not take the primary collection first.
 
