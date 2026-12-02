@@ -7,9 +7,11 @@
 ;; wrapped var, so they cannot drift away from what clojure.core actually does.
 ;;
 ;; Every non-transducer arity of the core fn is wrapped (defwrapper enforces
-;; this at compile time). Transducer arities are out of scope for 0.1.0; a
-;; wrapper whose core fn has one is tagged ^:omit-transducer-arity, which adds
-;; a docstring sentence pointing users at clojure.core.
+;; this at compile time when `consistent-lib.impl/*check-arities*` is on, which
+;; this repo's :test and :cljs-test aliases do). Transducer arities are out of
+;; scope for 0.1.0; a wrapper whose core fn has one is tagged
+;; ^:omit-transducer-arity, which adds a docstring sentence pointing users at
+;; clojure.core.
 
 (ns consistent-lib.core
   "Coll-first wrappers for clojure.core sequence functions.

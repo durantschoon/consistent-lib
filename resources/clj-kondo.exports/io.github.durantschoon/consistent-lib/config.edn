@@ -7,8 +7,10 @@
 ;;
 ;; Import it into your project, then analyze your dependencies with it active
 ;; (two passes: the first copies this config into .clj-kondo/, the second
-;; analyzes the library with the config in force):
+;; analyzes the library with the config in force). The import needs a .clj-kondo/
+;; directory in your project; without one the first pass imports nothing:
 ;;
+;;     mkdir -p .clj-kondo
 ;;     clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
 ;;     clj-kondo --lint "$(clojure -Spath)" --dependencies
 ;;

@@ -267,9 +267,13 @@ public API and is outside the append-only promise (public vars of
 ## clj-kondo
 
 The library ships a clj-kondo config in its jar. Import it, then analyze your
-dependencies with it active (two passes):
+dependencies with it active (two passes). The import needs a `.clj-kondo/`
+directory in your project: without one, the first pass prints "No configs copied
+because config dir (.clj-kondo) does not exist.", exits 0 and imports nothing, so
+create it first:
 
 ```bash
+mkdir -p .clj-kondo
 clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
 clj-kondo --lint "$(clojure -Spath)" --dependencies
 ```
