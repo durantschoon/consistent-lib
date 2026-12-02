@@ -344,6 +344,11 @@ git tag v0.1.0 && git push origin v0.1.0
 CLOJARS_USERNAME=... CLOJARS_PASSWORD=... clojure -T:build deploy
 ```
 
+## Acknowledgements
+
+Built with AI assistance. Agents used in creating this version of the repo:
+Claude Opus 5, Claude Opus 5.5, Claude Fable 5 (Anthropic).
+
 ## License
 
 Copyright © 2024-2026 Durant Schoon
