@@ -17,22 +17,40 @@
 (ns hooks.consistent-lib.impl
   (:require [clj-kondo.hooks-api :as api]))
 
-(defn- variadic-params?
-  "True if the parameter vector node declares a rest argument."
+(defn- rest-sym
+  "The rest parameter's symbol in the parameter vector node, or nil when the
+  vector declares none."
   [params-node]
-  (boolean (some #(= '& %) (api/sexpr params-node))))
+  (second (drop-while #(not= '& %) (api/sexpr params-node))))
 
 (defn- delegation-node
   "Builds the node for the wrapper body: the call that hands the arguments on
-  to clojure.core, through `apply` when the wrapper is variadic."
+  to clojure.core. Mirrors `consistent-lib.impl/delegation-form` shape for
+  shape: no rest parameter, a direct call; rest parameter last in core's
+  order, `apply`; rest parameter elsewhere, `apply` with the rest parameter
+  and the arguments after it joined by `clojure.core/concat`."
   [core-sym-node params-node core-args-node]
   (let [target (api/token-node
                 (symbol "clojure.core" (name (api/sexpr core-sym-node))))
-        args (:children core-args-node)]
+        args (:children core-args-node)
+        rest-name (rest-sym params-node)
+        rest-node? #(= rest-name (api/sexpr %))]
     (api/list-node
-     (if (variadic-params? params-node)
+     (cond
+       (nil? rest-name)
+       (list* target args)
+
+       (rest-node? (last args))
        (list* (api/token-node 'clojure.core/apply) target args)
-       (list* target args)))))
+
+       :else
+       (let [[before [rest-node & after]] (split-with (complement rest-node?) args)]
+         (list* (api/token-node 'clojure.core/apply) target
+                (concat before
+                        [(api/list-node
+                          [(api/token-node 'clojure.core/concat)
+                           rest-node
+                           (api/vector-node (vec after))])])))))))
 
 (defn- arity-node
   "Builds one `([params] body)` arity of the generated defn."

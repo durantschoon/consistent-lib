@@ -489,6 +489,24 @@
                   4 (equivalent? #(c/transduce coll xform f init)
                                  #(transduce xform f init coll)))))
 
+(defn- eduction-outcome
+  "Calls `thunk`, which returns an eduction, and describes what happened as
+  `[:value class realized]`, where `class` is the eduction's own class and
+  `realized` its `vec`, or as the generic exception outcome when the call or
+  the realization throws. Two eductions are never `=`, even over the same
+  input and transducers, so the generic `outcome` cannot compare them."
+  [thunk]
+  (let [result (outcome #(let [ed (thunk)] [(class-of ed) (vec ed)]))]
+    (if (= :value (first result))
+      (into [:value] (nth result 2))
+      result)))
+
+(defspec eduction-equivalence num-trials
+  (prop/for-all [coll gen-coll
+                 xforms (gen/vector gen-xform 0 3)]
+                (= (eduction-outcome #(apply c/eduction coll xforms))
+                   (eduction-outcome #(apply eduction (concat xforms [coll]))))))
+
 ;; ---------------------------------------------------------------------------
 ;; Completeness: a property for every public var, and nothing else
 

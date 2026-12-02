@@ -43,7 +43,7 @@
                             every? not-every? not-any? sort-by take-last
                             drop-last replace reduce-kv
                             mapv filterv sort reductions run!
-                            sequence transduce])
+                            sequence transduce eduction])
   ;; defwrapper is a JVM-side macro (impl.clj); ClojureScript must load it
   ;; with :require-macros.
   #?(:clj  (:require [consistent-lib.impl :refer [defwrapper]])
@@ -195,8 +195,7 @@
 ;; transducer, then (for transduce) the reducing fn and init. With these and
 ;; the transducer arities above, a whole pipeline threads with `->`:
 ;; (-> coll (sequence (comp (map f) (filter pred)))).
-;; (eduction is not wrapped: its transducers are variadic and come BEFORE the
-;; collection, which an argument permutation cannot express.)
+;; For eduction, the transducers follow the collection: (eduction coll & xforms).
 
 (defwrapper sequence
   [[coll]               [coll]]
@@ -206,6 +205,9 @@
 (defwrapper transduce
   [[coll xform f]      [xform f coll]]
   [[coll xform f init] [xform f init coll]])
+
+(defwrapper eduction
+  [[coll & xforms] [xforms coll]])
 
 ;; Example usage
 (comment

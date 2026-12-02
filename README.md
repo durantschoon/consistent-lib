@@ -189,7 +189,7 @@ because the vector is called as the mapping function.
 
 ## Available functions
 
-All 36 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
+All 37 public vars of `consistent-lib.core`, each wrapping the `clojure.core` function
 of the same name. Each var's docstring is the `clojure.core` docstring plus a note,
 and its `:arglists` show the wrapper's own (collection-first) argument order.
 
@@ -253,6 +253,7 @@ The functions that apply transducers are wrapped collection-first:
 
 - `(sequence coll)`, `(sequence coll xform)`, `(sequence coll xform & colls)`
 - `(transduce coll xform f)`, `(transduce coll xform f init)`
+- `(eduction coll & xforms)`
 
 So a whole transducer pipeline threads with `->`:
 
@@ -266,6 +267,10 @@ So a whole transducer pipeline threads with `->`:
 (-> (range 10)
     (c/transduce (comp (c/map inc) (c/filter even?)) + 0))
 ;; => 30
+
+;; Instead of (vec (eduction (map inc) (filter even?) (range 10)))
+(-> (range 10) (c/eduction (c/map inc) (c/filter even?)) vec)
+;; => [2 4 6 8 10]
 ```
 
 ### What is not wrapped
@@ -279,10 +284,6 @@ So a whole transducer pipeline threads with `->`:
     cannot be checked against `clojure.core`'s.
   - `partitionv`, `partitionv-all`, `splitv-at`: added in Clojure 1.12, newer
     than the declared 1.10.3 floor.
-  - `eduction`: its transducers are variadic and come before the collection
-    (`(eduction xform* coll)`). A wrapper can only reorder arguments, and a
-    variadic wrapper passes its rest argument last, so `(eduction coll & xforms)`
-    cannot be expressed as a reordering of core's arguments.
   - `into`, `zipmap`, `merge-with`, `cons`, `tree-seq`, `into-array`: which
     argument is the primary collection is ambiguous (`into`'s `to` or `from`,
     `zipmap`'s keys or vals, and so on), so the library does not guess.

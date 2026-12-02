@@ -152,7 +152,8 @@
   "Asserts that `core-args` is a permutation of `params` and nothing else.
 
   The `&` marker is dropped from `params` first; a rest parameter `& colls` is
-  represented in `core-args` by `colls`. The check is multiset equality: every
+  represented in `core-args` by `colls`, at whatever position core expects
+  those arguments (`delegation-form` passes them there). The check is multiset equality: every
   declared parameter must appear in `core-args` exactly once, `core-args` must
   contain nothing else, and `params` must not declare any parameter twice.
 
@@ -176,8 +177,9 @@
 (defn- identity-permutation?
   "True if `core-args` passes the parameters in `params` in their declared
   order, i.e. the arity spec reorders nothing. A rest parameter `& colls` is
-  represented in `core-args` by `colls`, so the `&` marker is dropped before
-  comparing."
+  represented in `core-args` by `colls`, wherever core expects it, so the `&`
+  marker is dropped before comparing; a spec that moves the rest parameter
+  away from last place is therefore a reordering."
   [params core-args]
   (= (vec (remove rest-arg? params)) (vec core-args)))
 
@@ -205,14 +207,24 @@
   "Builds the body that hands `core-args` to the wrapped core fn.
 
   The target is `cljs.core/<name>` when `cljs?` (the macro is expanding for
-  ClojureScript) and `clojure.core/<name>` otherwise. A variadic wrapper
-  delegates through `apply`, since its rest parameter is already a seq of the
-  remaining arguments."
+  ClojureScript) and `clojure.core/<name>` otherwise. The rest parameter, if
+  any, is passed wherever `core-args` places it, in one of three shapes:
+
+  - no rest parameter: `(target args...)`;
+  - rest parameter last in `core-args`: `(apply target args...)`, since the
+    rest parameter is already a seq of the remaining arguments;
+  - rest parameter elsewhere, e.g. `[[coll & xforms] [xforms coll]]`:
+    `(apply target <args before it>... (concat <rest> [<args after it>...]))`,
+    so the arguments after it still reach core in core's order."
   [cljs? core-sym params core-args]
-  (let [target (symbol (if cljs? "cljs.core" "clojure.core") (name core-sym))]
-    (if (variadic-params? params)
-      (list* `apply target core-args)
-      (list* target core-args))))
+  (let [target (symbol (if cljs? "cljs.core" "clojure.core") (name core-sym))
+        rest-sym (second (drop-while (complement rest-arg?) params))]
+    (cond
+      (nil? rest-sym)               (list* target core-args)
+      (= rest-sym (last core-args)) (list* `apply target core-args)
+      :else (let [[before [_ & after]] (split-with #(not= rest-sym %) core-args)]
+              (list* `apply target
+                     (concat before [(list `concat rest-sym (vec after))]))))))
 
 (defmacro defwrapper
   "Defines a coll-first wrapper for a clojure.core fn.

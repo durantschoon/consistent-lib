@@ -272,4 +272,9 @@
   (testing "a transducer pipeline threads coll-first through transduce"
     (is (= 30
            (-> (range 10)
-               (c/transduce (comp (c/map inc) (c/filter even?)) + 0))))))
+               (c/transduce (comp (c/map inc) (c/filter even?)) + 0)))))
+  (testing "a transducer pipeline threads coll-first through eduction"
+    (is (= [2 4 6 8 10]
+           (-> (range 10)
+               (c/eduction (c/map inc) (c/filter even?))
+               vec)))))

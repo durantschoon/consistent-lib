@@ -19,6 +19,9 @@ All notable changes to this project are documented here. The format follows
   With these, a transducer pipeline threads with `->`:
   `(-> (range 10) (c/transduce (comp (c/map inc) (c/filter even?)) + 0))`
   returns `30`.
+- `eduction`: `(eduction coll & xforms)`, the transducers following the
+  collection. `(-> (range 10) (c/eduction (c/map inc) (c/filter even?)) vec)`
+  returns `[2 4 6 8 10]`.
 
 ### Changed
 
@@ -29,12 +32,8 @@ All notable changes to this project are documented here. The format follows
   transducer that uses the vector as its function) instead of an arity error.
   clj-kondo, with the shipped config, no longer reports it; it still reports
   wrong-arity calls such as `(c/partition [1 2 3])`.
-
-### Not included
-
-- `eduction` is still not wrapped: its transducers are variadic and come before
-  the collection (`(eduction xform* coll)`), and a wrapper, which can only
-  reorder arguments and passes a rest argument last, cannot express that.
+- The wrapper macro can now place a rest argument where `clojure.core` expects
+  it, not only last (internal; no consumer-visible change beyond `eduction`).
 
 ## [0.1.0] - 2026-12-02
 
