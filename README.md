@@ -6,8 +6,9 @@
 
 Collection-first versions of `clojure.core` sequence functions, for Clojure and
 ClojureScript. Every function here is a pure rename of the `clojure.core` function
-of the same name: same behavior, with the primary collection moved to argument 1,
-so a whole pipeline threads with `->`.
+of the same name: same behavior, with the primary collection moved to argument 1
+(any further collections stay after the function, in core's order), so a whole
+pipeline threads with `->`.
 
 ## Motivation
 
@@ -222,6 +223,24 @@ Predicates:
 - **Transducer arities.** `(c/map f)` and friends do not exist. Wrappers whose core
   function has a transducer arity say so in their docstring; use
   `clojure.core/map` etc. directly for transducers.
+- **Deliberate exclusions.** These functions have no wrapper:
+  - `pmap`: JVM only (`cljs.core` has no `pmap`), so a `.cljc` wrapper would have
+    nothing to delegate to in ClojureScript.
+  - `doall`, `dorun`: the usual one-argument form already takes only the
+    collection.
+  - `random-sample`: its result is random (it filters on `rand`), so its output
+    cannot be checked against `clojure.core`'s.
+  - `partitionv`, `partitionv-all`, `splitv-at`: added in Clojure 1.12, newer
+    than the declared 1.10.3 floor.
+  - `transduce`, `sequence`, `eduction`: they exist to apply transducers, which
+    are out of scope (see above).
+  - `into`, `zipmap`, `merge-with`, `cons`, `tree-seq`, `into-array`: which
+    argument is the primary collection is ambiguous (`into`'s `to` or `from`,
+    `zipmap`'s keys or vals, and so on), so the library does not guess.
+
+  The public API is append-only: wrappers may be added in later releases, and
+  adding one is not a breaking change for code that requires the namespace under
+  an alias.
 - Only the functions listed above are wrapped. Everything else in `clojure.core`
   is unchanged and still available under its usual name.
 

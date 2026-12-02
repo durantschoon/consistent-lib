@@ -15,7 +15,8 @@
   "Coll-first wrappers for clojure.core sequence functions.
 
   Every public var is a pure rename of the clojure.core fn of the same name:
-  same behavior, with the primary collection moved to argument 1.
+  same behavior, with the primary collection moved to argument 1 (any
+  further collections stay after the function, in core's order).
 
   Recommended usage is an alias:
 
@@ -28,10 +29,10 @@
 
   Avoid `(:require [consistent-lib.core :refer :all])`: almost every name here
   shadows a clojure.core fn (map, filter, reduce, take, ...), so a blanket
-  refer silently swaps the argument order of core calls throughout the
-  namespace and makes the compiler warn about every replaced var. If you
-  `:refer` specific names, exclude them from clojure.core too, e.g.
-  `(:refer-clojure :exclude [map])`."
+  refer replaces every clojure.core var of the same name, the compiler warns
+  about each replaced var, and unqualified calls to those names in that
+  namespace then use the coll-first order. If you `:refer` specific names,
+  exclude them from clojure.core too, e.g. `(:refer-clojure :exclude [map])`."
   (:refer-clojure :exclude [partition partition-all partition-by take drop
                             take-nth take-while drop-while split-at split-with
                             group-by interpose some remove reduce

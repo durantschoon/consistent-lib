@@ -47,7 +47,7 @@
   "Extra pom elements: description, URL and license. The license matches the
   LICENSE file at the repo root (Eclipse Public License 2.0)."
   [[:description
-    "Coll-first wrappers for clojure.core sequence functions: the same fns with the collection moved to argument 1, so everything threads with ->."]
+    "Coll-first wrappers for clojure.core sequence functions: the same fns with the primary collection moved to argument 1 (any further collections stay after the function, in core's order), so everything threads with ->."]
    [:url scm-url]
    [:licenses
     [:license
@@ -66,7 +66,7 @@
 
 (defn jar
   "Builds target/consistent-lib-<version>.jar from src/ and resources/, with a
-  generated pom inside it. Source-only jar: nothing is AOT-compiled, so the
+  generated pom and the LICENSE file inside it. Source-only jar: nothing is AOT-compiled, so the
   .cljc and .clj files ship as-is and work for both Clojure and
   ClojureScript consumers."
   [_]
@@ -85,6 +85,9 @@
                   :pom-data pom-data})
     (b/copy-dir {:src-dirs ["src" "resources"]
                  :target-dir class-dir})
+    ;; Ship the license text at the jar root, next to the sources.
+    (b/copy-file {:src "LICENSE"
+                  :target (str class-dir "/LICENSE")})
     (b/jar {:class-dir class-dir
             :jar-file jar-file})
     (println "Built" jar-file)))

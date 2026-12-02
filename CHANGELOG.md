@@ -14,7 +14,8 @@ First release, published as `io.github.durantschoon/consistent-lib`.
 
 - `consistent-lib.core`: 34 collection-first wrappers for `clojure.core` sequence
   functions. Each one behaves exactly like the `clojure.core` function of the same
-  name, with the primary collection moved to argument 1:
+  name, with the primary collection moved to argument 1 (any further collections
+  stay after the function, in core's order):
   - splitting and chunking: `partition`, `partition-all`, `partition-by`,
     `split-at`, `split-with`, `group-by`;
   - taking and dropping: `take`, `drop`, `take-nth`, `take-while`, `drop-while`,
