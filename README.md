@@ -293,6 +293,12 @@ clojure -M:cljs-test        # ClojureScript tests on node (needs node on PATH)
 CI also runs `cljfmt check` as an advisory (non-blocking) step, and runs the JVM
 tests on both the declared floor (Clojure 1.10.3) and Clojure 1.12.3.
 
+The wrapper macro's arity-coverage check (every clojure.core arity is wrapped) runs
+only in this repo's `:test` and `:cljs-test` aliases, which set
+`-Dconsistent-lib.check-arities=true`; it is off in consumers' builds, so a newer
+Clojure cannot break them. A REPL started without one of those aliases does not check
+arities.
+
 After editing `src/consistent_lib/impl.clj` (the wrapper macro), delete the
 ClojureScript build output before running the cljs tests; the runner does not notice
 a changed macro and would test the stale build:

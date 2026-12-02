@@ -16,7 +16,24 @@
   disappear in any release, and none of it is covered by the library's
   append-only promise. It exists only so that `consistent-lib.core` can declare
   wrappers as data (name + argument permutation) instead of hand-writing
-  delegation, docstrings and :arglists. Consumers should never require it.")
+  delegation, docstrings and :arglists. Consumers should never require it.
+
+  `*check-arities*` is public only so that this repo's own tests can bind it;
+  like everything else here it is internal and unsupported.")
+
+(def ^:dynamic *check-arities*
+  "When true, `defwrapper` checks at macroexpansion time that a wrapper covers
+  every arity of its clojure.core counterpart (see `validate-arity-coverage!`).
+
+  INTERNAL. Defaults to the JVM system property `consistent-lib.check-arities`,
+  read once when this namespace loads, and is false when the property is unset.
+  This repo's :test and :cljs-test aliases set the property to true, so the
+  check runs wherever the library is developed. A consumer's build, which
+  macroexpands `consistent-lib.core` against the consumer's own Clojure, does
+  not set it, so a future Clojure that adds an arity to a wrapped fn cannot
+  break the consumer's build. A REPL started without those aliases does not
+  check arities either."
+  (Boolean/parseBoolean (System/getProperty "consistent-lib.check-arities" "false")))
 
 (defn- core-var
   "Resolves the clojure.core var named by `core-sym`.
@@ -190,6 +207,34 @@
                        :params params
                        :core-args core-args})))))
 
+(defn- identity-permutation?
+  "True if `core-args` passes the parameters in `params` in their declared
+  order, i.e. the arity spec reorders nothing. A rest parameter `& colls` is
+  represented in `core-args` by `colls`, so the `&` marker is dropped before
+  comparing."
+  [params core-args]
+  (= (vec (remove rest-arg? params)) (vec core-args)))
+
+(defn- validate-not-identity-only!
+  "Asserts that at least one arity spec actually reorders its arguments.
+
+  This is the README inclusion rule made mechanical: a function is wrapped only
+  when clojure.core does not already take its primary collection first. A
+  wrapper whose every arity is the identity permutation would be a wrapper over
+  a coll-first core fn, so it fails to compile. A wrapper with at least one
+  reordering arity may still have identity arities (e.g. `sort`'s `[coll]`)."
+  [wrapper-name arity-specs]
+  (when (every? (fn [[params core-args]]
+                  (identity-permutation? params core-args))
+                arity-specs)
+    (throw (ex-info (str "defwrapper " wrapper-name
+                         ": every arity passes its arguments in the declared "
+                         "order; a wrapper is only for fns whose clojure.core "
+                         "counterpart does not take the primary collection "
+                         "first")
+                    {:wrapper wrapper-name
+                     :arity-specs (vec arity-specs)}))))
+
 (defn- delegation-form
   "Builds the body that hands `core-args` to the wrapped core fn.
 
@@ -217,7 +262,14 @@
   The specs must cover every arity of the core fn. The one permitted gap is a
   transducer arity, which must be declared by tagging the name with
   `^:omit-transducer-arity`; the docstring then says so and points at
-  clojure.core. Both rules are checked at macroexpansion time.
+  clojure.core. Both rules are checked at macroexpansion time, but only when
+  `*check-arities*` is true (this repo's :test and :cljs-test aliases); the
+  transducer tag still shapes the docstring either way.
+
+  Always checked, whatever `*check-arities*` says: every `core-args` is a
+  permutation of its `params`, and at least one arity spec actually reorders
+  its arguments, since a wrapper is only for fns whose clojure.core
+  counterpart does not take the primary collection first.
 
   The generated var carries a docstring that opens with a coll-first note
   and then reproduces the wrapped var's own docstring verbatim, and literal
@@ -249,8 +301,10 @@
         omits-transducer? (boolean (:omit-transducer-arity (meta wrapper-name)))
         _ (doseq [[params core-args] arity-specs]
             (validate-permutation! wrapper-name params core-args))
-        _ (validate-arity-coverage! wrapper-name core-sym
-                                    (map first arity-specs) omits-transducer?)
+        _ (when *check-arities*
+            (validate-arity-coverage! wrapper-name core-sym
+                                      (map first arity-specs) omits-transducer?))
+        _ (validate-not-identity-only! wrapper-name arity-specs)
         arglists (apply list (map (comp vec first) arity-specs))
         bodies (map (fn [[params core-args]]
                       (list (vec params)

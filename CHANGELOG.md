@@ -41,6 +41,10 @@ First release, published as `io.github.durantschoon/consistent-lib`.
 - Requires Clojure 1.10.3 or later. The pom's Clojure dependency is 1.10.3, the
   lowest version the test suite passes on; CI runs the JVM tests on both 1.10.3
   and 1.12.3.
+- Loading the library never checks the wrapped functions' arities against the
+  Clojure version in use, so a newer Clojure that adds an arity to a wrapped
+  function cannot stop a consumer's build; that check runs only in this repo's
+  own tests.
 
 ### Not included
 

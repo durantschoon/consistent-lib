@@ -1,7 +1,8 @@
 (ns consistent-lib.core-test
   (:require [clojure.string :as string]
             [clojure.test :refer [deftest is testing]]
-            [consistent-lib.core :as c]))
+            [consistent-lib.core :as c]
+            #?(:clj [consistent-lib.impl :as impl])))
 
 (deftest partition-test
   (testing "basic partitioning"
@@ -163,30 +164,96 @@
        (catch Exception e
          (ex-message (last (take-while some? (iterate ex-cause e))))))))
 
+;; The arity-coverage check runs only while consistent-lib.impl/*check-arities*
+;; is true. The :test alias turns it on via a system property; the
+;; tests below bind it explicitly so they do not depend on how the suite was
+;; launched.
+
 #?(:clj
    (deftest defwrapper-arity-coverage-check-test
-     (testing "control: a correctly declared wrapper expands cleanly"
-       (is (nil? (expansion-error-message
-                  '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
-                     [[coll n] [n coll]])))))
-     (testing "a wrapper that drops a non-transducer core arity fails to expand"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper partition
-                     [[coll n] [n coll]])))
-            "must cover every clojure.core/partition arity")))
-     (testing "claiming a transducer arity the core fn lacks fails to expand"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper ^:omit-transducer-arity some
-                     [[coll pred] [pred coll]])))
-            "except exactly one transducer arity")))
-     (testing "omitting the transducer arity without declaring it fails to expand"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper take
-                     [[coll n] [n coll]])))
-            "must cover every clojure.core/take arity")))))
+     (binding [impl/*check-arities* true]
+       (testing "control: a correctly declared wrapper expands cleanly"
+         (is (nil? (expansion-error-message
+                    '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
+                       [[coll n] [n coll]])))))
+       (testing "a wrapper that drops a non-transducer core arity fails to expand"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper partition
+                       [[coll n] [n coll]])))
+              "must cover every clojure.core/partition arity")))
+       (testing "claiming a transducer arity the core fn lacks fails to expand"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper ^:omit-transducer-arity some
+                       [[coll pred] [pred coll]])))
+              "except exactly one transducer arity")))
+       (testing "omitting the transducer arity without declaring it fails to expand"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper take
+                       [[coll n] [n coll]])))
+              "must cover every clojure.core/take arity"))))))
+
+#?(:clj
+   (deftest defwrapper-arity-check-off-test
+     (binding [impl/*check-arities* false]
+       (testing "with the check off, a spec that drops a core arity expands (consumer-safe)"
+         (is (nil? (expansion-error-message
+                    '(consistent-lib.impl/defwrapper partition
+                       [[coll n] [n coll]]))))
+         (is (nil? (expansion-error-message
+                    '(consistent-lib.impl/defwrapper take
+                       [[coll n] [n coll]])))))
+       (testing "with the check off, a non-permutation spec still fails to expand"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
+                       [[coll n] [n n]])))
+              "must be a permutation of the parameters"))))))
+
+#?(:clj
+   (deftest defwrapper-permutation-check-always-on-test
+     (doseq [check? [true false]]
+       (binding [impl/*check-arities* check?]
+         (testing (str "a non-permutation spec fails to expand, *check-arities* " check?)
+           (is (string/includes?
+                (str (expansion-error-message
+                      '(consistent-lib.impl/defwrapper ^:omit-transducer-arity take
+                         [[coll n] [n]])))
+                "must be a permutation of the parameters")))))))
+
+#?(:clj
+   (deftest defwrapper-identity-only-rejected-test
+     (doseq [check? [true false]]
+       (binding [impl/*check-arities* check?]
+         (testing (str "an identity-only spec fails to expand, *check-arities* " check?)
+           (is (string/includes?
+                (str (expansion-error-message
+                      '(consistent-lib.impl/defwrapper some
+                         [[pred coll] [pred coll]])))
+                (str "defwrapper some: every arity passes its arguments in the"
+                     " declared order; a wrapper is only for fns whose"
+                     " clojure.core counterpart does not take the primary"
+                     " collection first"))))
+         (testing (str "a variadic identity-only spec (& zs vs zs) fails to expand, *check-arities* " check?)
+           (is (string/includes?
+                (str (expansion-error-message
+                      '(consistent-lib.impl/defwrapper concat
+                         [[] []]
+                         [[x] [x]]
+                         [[x y] [x y]]
+                         [[x y & zs] [x y zs]])))
+                "a wrapper is only for fns whose clojure.core counterpart")))
+         (testing (str "a mixed spec (identity [coll] plus a reordering arity) expands, *check-arities* " check?)
+           (is (nil? (expansion-error-message
+                      '(consistent-lib.impl/defwrapper sort
+                         [[coll] [coll]]
+                         [[coll comp] [comp coll]]))))
+           (is (nil? (expansion-error-message
+                      '(consistent-lib.impl/defwrapper drop-last
+                         [[coll] [coll]]
+                         [[coll n] [n coll]])))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Variadic extension rule: a variadic core arity with n fixed params is
@@ -196,41 +263,44 @@
 
 #?(:clj
    (deftest defwrapper-variadic-extension-coverage-test
-     (testing "accepts the mapcat shape: core ([f] [f & colls]), wrapper [coll f & colls]"
-       (is (nil? (expansion-error-message
-                  '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
-                     [[coll f & colls] [f coll colls]])))))
-     (testing "accepts when the fixed n-param sibling is covered rather than omitted"
-       (is (nil? (expansion-error-message
-                  '(consistent-lib.impl/defwrapper max
-                     [[x] [x]]
-                     [[x y] [x y]]
-                     [[x y z & more] [x y z more]])))))
-     (testing "rejects when the fixed n-param sibling is neither covered nor omitted"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper max
-                     [[x] [x]]
-                     [[x y z & more] [x y z more]])))
-            "must cover every clojure.core/max arity")))
-     (testing "the mapcat shape without the transducer declaration is rejected"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper mapcat
-                     [[coll f & colls] [f coll colls]])))
-            "must cover every clojure.core/mapcat arity")))
-     (testing "only n+1 fixed params qualify, not n+2"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
-                     [[coll f c2 & colls] [f coll c2 colls]])))
-            "except exactly one transducer arity")))
-     (testing "still rejects a wrapper that drops a fixed core arity"
-       (is (string/includes?
-            (str (expansion-error-message
-                  '(consistent-lib.impl/defwrapper ^:omit-transducer-arity map
-                     [[coll f c2 & colls] [f coll c2 colls]])))
-            "except exactly one transducer arity")))))
+     (binding [impl/*check-arities* true]
+       (testing "accepts the mapcat shape: core ([f] [f & colls]), wrapper [coll f & colls]"
+         (is (nil? (expansion-error-message
+                    '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
+                       [[coll f & colls] [f coll colls]])))))
+       ;; The [x y] arity reorders ([y x]) so that this spec is not
+       ;; identity-only, which defwrapper now always rejects. Coverage is unchanged.
+       (testing "accepts when the fixed n-param sibling is covered rather than omitted"
+         (is (nil? (expansion-error-message
+                    '(consistent-lib.impl/defwrapper max
+                       [[x] [x]]
+                       [[x y] [y x]]
+                       [[x y z & more] [x y z more]])))))
+       (testing "rejects when the fixed n-param sibling is neither covered nor omitted"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper max
+                       [[x] [x]]
+                       [[x y z & more] [x y z more]])))
+              "must cover every clojure.core/max arity")))
+       (testing "the mapcat shape without the transducer declaration is rejected"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper mapcat
+                       [[coll f & colls] [f coll colls]])))
+              "must cover every clojure.core/mapcat arity")))
+       (testing "only n+1 fixed params qualify, not n+2"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper ^:omit-transducer-arity mapcat
+                       [[coll f c2 & colls] [f coll c2 colls]])))
+              "except exactly one transducer arity")))
+       (testing "still rejects a wrapper that drops a fixed core arity"
+         (is (string/includes?
+              (str (expansion-error-message
+                    '(consistent-lib.impl/defwrapper ^:omit-transducer-arity map
+                       [[coll f c2 & colls] [f coll c2 colls]])))
+              "except exactly one transducer arity"))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Coll-first wrappers for fn-first core fns. Each assertion compares
