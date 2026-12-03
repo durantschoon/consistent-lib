@@ -107,10 +107,22 @@ function, then the remaining collections:
 (c/map [1 2 3] + [10 20 30])
 ;; => (11 22 33)
 
+;; Instead of (map + [1 2 3] [10 20 30] [100 200 300])
+(c/map [1 2 3] + [10 20 30] [100 200 300])
+;; => (111 222 333)
+
 ;; Instead of (mapcat reverse [[1 2] [3 4]])
 (c/mapcat [[1 2] [3 4]] reverse)
 ;; => (2 1 4 3)
 ```
+
+**This looks lopsided, on purpose.** With several collections the call reads
+`(c/map coll f c2 c3)`: the function sits between the collections, so the
+arguments are not all in a row. That is a direct consequence of the rule that the
+primary collection goes first so `->` can thread it, while core's order for the
+*other* collections is kept as it is. It is where the rename is most visible,
+and some people will find it odd. If you mostly map over several collections at
+once, `clojure.core/map` reads more naturally, and you can use it alongside `c/`.
 
 ### Thread-first examples
 
