@@ -308,7 +308,11 @@ So a whole transducer pipeline threads with `->`:
 ;; => 30
 
 ;; Instead of (vec (eduction (map inc) (filter even?) (range 10)))
-(-> (range 10) (c/eduction (c/map inc) (c/filter even?)) vec)
+(-> (range 10)
+    (c/eduction
+      (c/map inc)
+      (c/filter even?))
+    vec)
 ;; => [2 4 6 8 10]
 ```
 
