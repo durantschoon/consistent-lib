@@ -44,10 +44,30 @@ Require the namespace under an alias:
 
 ```clojure
 (ns my.app
-  (:require [consistent-lib.core :as c]))
+  (:require [consistent-lib.ocd :as c]))
 ```
 
-Do not use `(:require [consistent-lib.core :refer :all])`: almost every name here
+`consistent-lib.ocd` puts every collection function under the `c/` prefix, so
+you never have to remember which ones needed wrapping: `c/map` and `c/take` are
+the coll-first wrappers, and `c/conj`, `c/assoc` and `c/get` are
+`clojure.core`'s own fns, already coll-first, re-exported unchanged.
+
+```clojure
+(-> {:a 0}
+    (c/update :a inc)
+    (c/assoc :b 2)
+    c/vals
+    (c/map str))
+;; => ("1" "2")
+```
+
+If you want only the functions whose argument order changed, require
+`consistent-lib.core` instead; it is a strict subset of `consistent-lib.ocd`.
+Pick one of the two as your alias, not both. Every example below works with
+either, except the ones that use a `c/` name only `ocd` has (`c/conj`, ...).
+
+Do not use `(:require [consistent-lib.ocd :refer :all])` (or the same with
+`consistent-lib.core`): almost every name here
 shadows a `clojure.core` function, so a blanket refer replaces `map`, `filter`,
 `reduce`, `take` and the rest with the collection-first versions throughout the
 namespace, and the compiler warns about every replaced var. If you `:refer`
@@ -297,6 +317,14 @@ So a whole transducer pipeline threads with `->`:
   an alias.
 - Only the functions listed above are wrapped. Everything else in `clojure.core`
   is unchanged and still available under its usual name.
+- **`consistent-lib.ocd` aliases the rest.** It adds a `c/` alias for each
+  `clojure.core` function that already takes its primary collection first (`conj`,
+  `assoc`, `update`, `get`, `get-in`, `count`, `first`, `concat`, `into`, ... 49
+  in all, so 86 vars with the 37 wrappers). An alias is the `clojure.core` fn
+  itself, so it has core's behavior and docstring. `ocd` leaves out the
+  exclusions above that have no clear primary collection or are not portable
+  (`merge-with`, `cons`, `tree-seq`, `into-array`, `apply`, `pmap`,
+  `random-sample`, `doall`, `dorun`).
 
 ## ClojureScript
 

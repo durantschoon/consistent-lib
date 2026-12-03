@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `consistent-lib.ocd`: a namespace that puts every collection function under
+  one alias. It re-exports all of `consistent-lib.core` and adds a `c/` alias
+  for each `clojure.core` function that already takes its primary collection
+  first (`conj`, `assoc`, `update`, `get`, `count`, `first`, `concat`, `into`,
+  and others), so `(:require [consistent-lib.ocd :as c])` lets every call in a
+  pipeline start with `c/`. The aliases are `clojure.core`'s own fns, with no
+  change in behavior. `consistent-lib.core` is unchanged.
+
 ## [0.2.0] - 2026-12-02
 
 First version published to Clojars, as

@@ -71,3 +71,11 @@
                          wrapper-name-node
                          (map #(arity-node core-sym-node %) spec-nodes)))]
     {:node (with-meta new-node (meta node))}))
+
+(defn defalias
+  "Rewrites `(defalias name target)` into the `(def name target)` it expands to,
+  so the alias is registered as a var of the namespace that declares it."
+  [{:keys [node]}]
+  (let [[_ name-node target-node] (:children node)]
+    {:node (api/list-node
+            [(api/token-node 'def) name-node target-node])}))

@@ -34,4 +34,5 @@
 ;; consistent-lib.core namespace docstring.
 
 {:hooks {:analyze-call
-         {consistent-lib.impl/defwrapper hooks.consistent-lib.impl/defwrapper}}}
+         {consistent-lib.impl/defwrapper hooks.consistent-lib.impl/defwrapper
+          consistent-lib.impl/defalias hooks.consistent-lib.impl/defalias}}}

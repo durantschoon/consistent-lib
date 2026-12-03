@@ -290,3 +290,41 @@
               {:doc (derived-docstring core-sym)
                :arglists (list 'quote arglists)})
        ~@bodies)))
+
+(defmacro defalias
+  "Defines `alias-name` as the very same fn as the var named by `target`.
+
+  `target` must be a qualified symbol naming a fn var: `clojure.core/conj`, or
+  a wrapper such as `consistent-lib.core/map`. The alias is a plain `def` of
+  that fn, so it IS the target (`identical?` holds on the JVM) and adds no
+  behavior of its own. Its docstring and :arglists are copied from the target
+  var, so they cannot drift. `alias-name` must be the target's own name: an
+  alias exists to put a name under the c/ prefix, never to rename it.
+
+  Expanding for ClojureScript, a `clojure.core` target delegates to the
+  `cljs.core` var of the same name; the metadata still comes from the JVM var.
+  Throws at macroexpansion time for an unresolvable target or a macro, which
+  turns a typo into a compile error.
+
+      (defalias conj clojure.core/conj)
+      (defalias map consistent-lib.core/map)"
+  {:arglists '([alias-name target])}
+  [alias-name target]
+  (let [target-var (or (and (qualified-symbol? target) (requiring-resolve target))
+                       (throw (ex-info (str "defalias: no such var " target)
+                                       {:target target})))
+        _ (when (:macro (meta target-var))
+            (throw (ex-info (str "defalias: " target " is a macro; only fns can be aliased")
+                            {:target target})))
+        _ (when (not= (name alias-name) (name target))
+            (throw (ex-info (str "defalias: " alias-name " must be named like its target " target)
+                            {:alias-name alias-name :target target})))
+        cljs? (boolean (:ns &env))
+        value (if (and cljs? (= "clojure.core" (namespace target)))
+                (symbol "cljs.core" (name target))
+                target)
+        {:keys [doc arglists]} (meta target-var)]
+    `(def ~(with-meta alias-name
+             (cond-> {:arglists (list 'quote arglists)}
+               doc (assoc :doc doc)))
+       ~value)))
