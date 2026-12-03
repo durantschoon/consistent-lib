@@ -22,7 +22,7 @@
 
 (def version
   "Release version. Bump here (and in CHANGELOG.md / README.md) per release."
-  "0.1.0")
+  "0.2.0")
 
 (def class-dir
   "Staging directory whose contents become the jar."

@@ -26,13 +26,13 @@ function argument ordering consistency.
 deps.edn:
 
 ```clojure
-io.github.durantschoon/consistent-lib {:mvn/version "0.1.0"}
+io.github.durantschoon/consistent-lib {:mvn/version "0.2.0"}
 ```
 
 Leiningen / Boot:
 
 ```clojure
-[io.github.durantschoon/consistent-lib "0.1.0"]
+[io.github.durantschoon/consistent-lib "0.2.0"]
 ```
 
 Requires Clojure 1.10.3+ (CI tests 1.10.3 and 1.12.3). The only runtime
@@ -376,7 +376,7 @@ Build tooling is in `build.clj` (tools.build, `:build` alias). The version lives
 `build.clj` (`version`); update `CHANGELOG.md` and the install snippets above with it.
 
 ```bash
-clojure -T:build jar       # target/consistent-lib-0.1.0.jar, pom inside the jar
+clojure -T:build jar       # target/consistent-lib-0.2.0.jar, pom inside the jar
 clojure -T:build install   # jar, then install into the local Maven repository
 clojure -T:build deploy    # jar, then deploy to Clojars
 ```
@@ -390,7 +390,7 @@ The pom's SCM tag is `v<version>`; tag and push that commit before deploying so
 cljdoc can find the sources:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+git tag v0.2.0 && git push origin v0.2.0
 CLOJARS_USERNAME=... CLOJARS_PASSWORD=... clojure -T:build deploy
 ```
 
