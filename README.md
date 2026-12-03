@@ -299,12 +299,20 @@ So a whole transducer pipeline threads with `->`:
 ```clojure
 ;; Instead of (sequence (comp (map inc) (filter even?) (take 3)) (range 10))
 (-> (range 10)
-    (c/sequence (comp (c/map inc) (c/filter even?) (c/take 3))))
+    (c/sequence
+      (comp
+        (c/map inc)
+        (c/filter even?)
+        (c/take 3))))
 ;; => (2 4 6)
 
 ;; Instead of (transduce (comp (map inc) (filter even?)) + 0 (range 10))
 (-> (range 10)
-    (c/transduce (comp (c/map inc) (c/filter even?)) + 0))
+    (c/transduce
+      (comp
+        (c/map inc)
+        (c/filter even?))
+      + 0))
 ;; => 30
 
 ;; Instead of (vec (eduction (map inc) (filter even?) (range 10)))
