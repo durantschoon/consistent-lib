@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-03
+
 ### Added
 
 - `consistent-lib.ocd`: a namespace that puts every collection function under
@@ -97,6 +99,7 @@ version published to Clojars.
 - Transducer arities (for example `(map f)`); use `clojure.core` directly for
   transducers. The affected wrappers say so in their docstrings.
 
-[Unreleased]: https://github.com/durantschoon/consistent-lib/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/durantschoon/consistent-lib/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/durantschoon/consistent-lib/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/durantschoon/consistent-lib/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/durantschoon/consistent-lib/releases/tag/v0.1.0
