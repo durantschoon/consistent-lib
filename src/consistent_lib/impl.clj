@@ -153,14 +153,15 @@
 
   The `&` marker is dropped from `params` first; a rest parameter `& colls` is
   represented in `core-args` by `colls`, at whatever position core expects
-  those arguments (`delegation-form` passes them there). The check is multiset equality: every
-  declared parameter must appear in `core-args` exactly once, `core-args` must
-  contain nothing else, and `params` must not declare any parameter twice.
+  those arguments (`delegation-form` passes them there). The check is multiset
+  equality: every declared parameter must appear in `core-args` exactly once,
+  `core-args` must contain nothing else, and `params` must not declare any
+  parameter twice.
 
   This makes \"argument order is the only permitted difference\" mechanical:
-  if a spec tried to drop an argument,
-  invent one, pass one twice, or pass a computed value through, the multisets
-  would differ and the wrapper would fail to compile."
+  if a spec tried to drop an argument, invent one, pass one twice, or pass a
+  computed value through, the multisets would differ and the wrapper would fail
+  to compile."
   [wrapper-name params core-args]
   (let [declared (frequencies (remove rest-arg? params))
         passed (frequencies core-args)]

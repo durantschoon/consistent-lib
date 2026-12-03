@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.2.0] - 2026-12-02
 
+First version published to Clojars, as
+`io.github.durantschoon/consistent-lib`.
+
 ### Added
 
 - Transducer arities on the sixteen wrappers whose `clojure.core` function has
@@ -39,7 +42,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.1.0] - 2026-12-02
 
-First release, published as `io.github.durantschoon/consistent-lib`.
+First release, tagged `v0.1.0` on GitHub. It was never deployed to Clojars: the
+group `io.github.durantschoon` had not been verified there. 0.2.0 is the first
+version published to Clojars.
 
 ### Added
 

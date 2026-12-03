@@ -301,24 +301,24 @@
        (let [first-arity-body (fn [form]
                                 (let [[_defn _name first-arity] (macroexpand-1 form)]
                                   (second first-arity)))]
-       (testing "rest parameter last in core's order: apply, rest symbol last"
-         (let [body (first-arity-body
-                     '(consistent-lib.impl/defwrapper mapcat
-                        [[coll f & colls] [f coll colls]]))]
-           (is (= 'clojure.core/apply (first body)))
-           (is (= 'colls (last body)))))
-       (testing "rest parameter not last in core's order: apply over a concat"
-         (let [body (first-arity-body
-                     '(consistent-lib.impl/defwrapper eduction
-                        [[coll & xforms] [xforms coll]]))]
-           (is (= 'clojure.core/apply (first body)))
-           (is (= '(clojure.core/concat xforms [coll]) (last body)))))
-       (testing "no rest parameter: a direct call, no apply"
-         (let [body (first-arity-body
-                     '(consistent-lib.impl/defwrapper take
-                        [[coll n] [n coll]]))]
-           (is (= '(clojure.core/take n coll) body))
-           (is (not-any? #{'clojure.core/apply} body))))))))
+         (testing "rest parameter last in core's order: apply, rest symbol last"
+           (let [body (first-arity-body
+                       '(consistent-lib.impl/defwrapper mapcat
+                          [[coll f & colls] [f coll colls]]))]
+             (is (= 'clojure.core/apply (first body)))
+             (is (= 'colls (last body)))))
+         (testing "rest parameter not last in core's order: apply over a concat"
+           (let [body (first-arity-body
+                       '(consistent-lib.impl/defwrapper eduction
+                          [[coll & xforms] [xforms coll]]))]
+             (is (= 'clojure.core/apply (first body)))
+             (is (= '(clojure.core/concat xforms [coll]) (last body)))))
+         (testing "no rest parameter: a direct call, no apply"
+           (let [body (first-arity-body
+                       '(consistent-lib.impl/defwrapper take
+                          [[coll n] [n coll]]))]
+             (is (= '(clojure.core/take n coll) body))
+             (is (not-any? #{'clojure.core/apply} body))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Coll-first wrappers for fn-first core fns. Each assertion compares

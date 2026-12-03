@@ -11,8 +11,9 @@
 ;; :test and :cljs-test aliases do). That includes transducer arities: where
 ;; clojure.core has a one-argument transducer form such as `(map f)`, the
 ;; wrapper has the same form, passed through unchanged, so `(c/map f)` returns
-;; the transducer `(clojure.core/map f)` returns. `sequence` and `transduce`
-;; are wrapped too, so a transducer pipeline threads coll-first with `->`.
+;; the transducer `(clojure.core/map f)` returns. `sequence`, `transduce` and
+;; `eduction` are wrapped too, so a transducer pipeline threads coll-first with
+;; `->`.
 
 (ns consistent-lib.core
   "Coll-first wrappers for clojure.core sequence functions.

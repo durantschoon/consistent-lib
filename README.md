@@ -284,6 +284,10 @@ So a whole transducer pipeline threads with `->`:
     cannot be checked against `clojure.core`'s.
   - `partitionv`, `partitionv-all`, `splitv-at`: added in Clojure 1.12, newer
     than the declared 1.10.3 floor.
+  - `apply`: a function-calling primitive, not a sequence function; its trailing
+    seq is an argument list rather than a primary collection, and
+    `(c/reduce xs max)` or `(c/mapcat xss identity)` already cover the pipeline
+    tails `(apply max xs)` and `(apply concat xss)` serve.
   - `into`, `zipmap`, `merge-with`, `cons`, `tree-seq`, `into-array`: which
     argument is the primary collection is ambiguous (`into`'s `to` or `from`,
     `zipmap`'s keys or vals, and so on), so the library does not guess.
@@ -383,8 +387,17 @@ clojure -T:build deploy    # jar, then deploy to Clojars
 
 `deploy` needs two environment variables:
 
-- `CLOJARS_USERNAME`: your Clojars user name
-- `CLOJARS_PASSWORD`: a Clojars **deploy token** (not your account password)
+- `CLOJARS_USERNAME`: your Clojars account name (the name in your
+  `clojars.org/users/<name>` URL), which need not match your GitHub user name
+- `CLOJARS_PASSWORD`: a Clojars **deploy token** from `https://clojars.org/tokens`,
+  never your account password
+
+**First deploy to a new group.** The group `io.github.<github-user>` must be
+verified once at `https://clojars.org/verify/group`, which needs an empty public
+repository `github.com/<github-user>/clojars-<clojars-user>`. An unverified
+group, like a non-token password, fails with HTTP 401 "No deploy token
+provided". A token scoped to the group can be created only after the group
+exists.
 
 The pom's SCM tag is `v<version>`; tag and push that commit before deploying so
 cljdoc can find the sources:
